@@ -53,7 +53,7 @@ export default async function EventsPage() {
                       View details <span className="text-[#FFC433]">→</span>
                     </span>
                     <span className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase sm:text-xs">
-                      Registration opens Dec 2026
+                      Registrations are open now
                     </span>
                   </div>
                 </div>

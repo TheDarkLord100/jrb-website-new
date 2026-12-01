@@ -171,13 +171,17 @@ export default function BuildoffArenaAnimation() {
 
   if (!isMounted) {
     return (
-      <div className="min-h-[450px] w-full animate-pulse rounded-3xl border border-slate-800 bg-[#00141B] shadow-2xl" />
+      <div className="min-h-[450px] w-full animate-pulse border-t-4 border-[#FFC433] bg-[#FAF7EF] ring-1 ring-[#E4DFD2]" />
     );
   }
 
   // --- 1. MOVING OBSTACLE TRAJECTORY ---
   const movObsX = 252 + Math.sin((time / TOTAL_DURATION) * Math.PI * 4) * 14;
   const movObsY = 192 + Math.cos((time / TOTAL_DURATION) * Math.PI * 6) * 26;
+
+  // Dynamic replanning trigger timestamp (robot detects obstacle on initial route at 8.3s)
+  const REPLAN_TIME = 8.3;
+  const hasReplanned = time >= REPLAN_TIME;
 
   // --- 2. ROBOT POSE, ODOMETRY & RAMP ELEVATION ---
   let rx = 95;
@@ -214,16 +218,28 @@ export default function BuildoffArenaAnimation() {
     odomDist = 325;
     phaseName = '2. Pick & Bin — Item #1 (Can)';
     phaseDetail = '2-DOF arm grasps can, lifts over vision mast, and drops into 10 L rear bin.';
+  } else if (time < REPLAN_TIME) {
+    // Follows the INITIAL planned direct route until LiDAR detects the moving obstacle ahead
+    const s = smoothstep(7.5, REPLAN_TIME, time);
+    rx = lerp(206, 236, s);
+    ry = lerp(72, 128, s);
+    rAngle = lerpAngle(0, 61.8, smoothstep(0, 0.55, s));
+    odomDist = 325 + s * 64;
+    isMoving = true;
+    phaseName = '3. Following Planned Route to Cup #2';
+    phaseDetail = 'Heading along initial direct path; LiDAR scanning dynamic obstacle ahead.';
   } else if (time < 11.0) {
-    const s = smoothstep(7.5, 11.0, time);
-    const pos = cubicBezier([206, 72], [355, 72], [385, 200], [326, 295], s);
+    // Reroutes dynamically from (236, 128) along the newly generated detour path
+    const s = smoothstep(REPLAN_TIME, 11.0, time);
+    const pos = cubicBezier([236, 128], [355, 135], [375, 225], [326, 295], s);
     rx = pos.x;
     ry = pos.y;
-    rAngle = lerpAngle(pos.angle, 0, smoothstep(0.78, 1.0, s));
-    odomDist = 325 + s * 280;
+    const entryAngle = lerpAngle(61.8, pos.angle, smoothstep(0, 0.22, s));
+    rAngle = lerpAngle(entryAngle, 0, smoothstep(0.78, 1.0, s));
+    odomDist = 389 + s * 216;
     isMoving = true;
-    phaseName = '3. Dynamic Moving Obstacle Avoidance';
-    phaseDetail = 'Direct path blocked! Local planner detours wide around the moving obstacle.';
+    phaseName = '3. Dynamic Obstacle Detected — Rerouting';
+    phaseDetail = 'Planned path blocked! Local planner computes and follows a new detour route.';
   } else if (time < 14.0) {
     rx = 326;
     ry = 295;
@@ -341,7 +357,6 @@ export default function BuildoffArenaAnimation() {
   let gripperAngleDeg = 45;
   let itemState: 'on_ground' | 'in_gripper' | 'falling_in_bin' | 'stowed' = 'stowed';
 
-  // FIX: Properly ground the items down to Y = 201 so they sit exactly on the floor line
   let itemSideX = 258;
   let itemSideY = 201;
   let itemSideRot = 0;
@@ -353,7 +368,7 @@ export default function BuildoffArenaAnimation() {
     if (pickProgress < 0.18) {
       const p = smoothstep(0, 0.18, pickProgress);
       wristTargetX = lerp(212, 258, p);
-      wristTargetY = lerp(92, 144, p); // Fixed
+      wristTargetY = lerp(92, 144, p);
       jawSpread = lerp(6, 13, p);
       gripperAngleDeg = lerp(45, 90, p);
       itemState = 'on_ground';
@@ -363,7 +378,7 @@ export default function BuildoffArenaAnimation() {
       const descend = smoothstep(0.18, 0.25, pickProgress);
       const clampP = smoothstep(0.24, 0.3, pickProgress);
       wristTargetX = 258;
-      wristTargetY = lerp(144, 185, descend); // Fixed
+      wristTargetY = lerp(144, 185, descend);
       jawSpread = lerp(13, 9, clampP);
       gripperAngleDeg = 90;
       itemState = pickProgress < 0.26 ? 'on_ground' : 'in_gripper';
@@ -371,7 +386,7 @@ export default function BuildoffArenaAnimation() {
       topDownReach = 31;
     } else if (pickProgress < 0.64) {
       const p = smoothstep(0.3, 0.64, pickProgress);
-      const [bx, by] = quadBezier([258, 185], [184, 14], [112, 58], p); // Fixed
+      const [bx, by] = quadBezier([258, 185], [184, 14], [112, 58], p);
       wristTargetX = bx;
       wristTargetY = by;
       jawSpread = 9;
@@ -472,51 +487,58 @@ export default function BuildoffArenaAnimation() {
   const groundScrollOffset = (((odomDist * 1.4) % 40) + 40) % 40;
   const wheelRotDeg = odomDist * 2.6;
 
+  // Global planned path updates dynamically once the robot detects the obstacle and reroutes
+  const leg2Path = hasReplanned
+    ? 'L 236 128 C 355 135, 375 225, 326 295'
+    : 'L 326 295';
+  const globalPlannedPath = `M 128 335 C 88 175, 120 72, 206 72 ${leg2Path} C 510 300, 548 225, 598 98 C 545 245, 370 335, 122 335 C 340 320, 470 235, 631 275`;
+  const detourRevealProgress = smoothstep(REPLAN_TIME, REPLAN_TIME + 0.45, time);
+
   return (
-    <div className="overflow-hidden rounded-3xl border border-slate-800 bg-[#00141B] text-white shadow-2xl">
+    <div className="overflow-hidden border-t-4 border-[#FFC433] bg-white text-[#001A23] shadow-sm ring-1 ring-[#E4DFD2]">
       {/* TOP TELEMETRY & MISSION BAR */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-[#001A23] px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4DFD2] bg-[#FAF7EF] px-6 py-4">
         <div className="flex items-center gap-3">
           <span className="relative flex h-3 w-3 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-400" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" />
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-600" />
           </span>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold tracking-wider text-amber-400 uppercase">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-extrabold tracking-wider text-amber-700 uppercase">
                 {phaseName}
               </span>
-              <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+              <span className="border border-[#E4DFD2] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#23232A]">
                 ONBOARD COMPUTE • IK + NAV2
               </span>
             </div>
-            <p className="text-xs text-gray-300">{phaseDetail}</p>
+            <p className="text-xs text-gray-600">{phaseDetail}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-1.5">
-            <span className="text-gray-400">10 L Rear Bin:</span>
-            <div className="h-2.5 w-20 overflow-hidden rounded-full bg-gray-800">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex items-center gap-2 border border-[#E4DFD2] bg-white px-3 py-1.5">
+            <span className="text-gray-500">10 L Rear Bin:</span>
+            <div className="h-2.5 w-20 overflow-hidden rounded-full bg-gray-200">
               <div
                 className={`h-full transition-all duration-150 ${
-                  binPercent >= 100 ? 'bg-red-500' : 'bg-amber-400'
+                  binPercent >= 100 ? 'bg-red-500' : 'bg-[#FFC433]'
                 }`}
                 style={{ width: `${binPercent}%` }}
               />
             </div>
             <span
               className={`font-mono font-bold ${
-                binPercent >= 100 ? 'text-red-400' : 'text-amber-400'
+                binPercent >= 100 ? 'text-red-600' : 'text-amber-700'
               }`}
             >
               {binLitres.toFixed(1)}/10L
             </span>
           </div>
 
-          <div className="rounded-lg border border-white/10 bg-black/30 px-3 py-1.5">
-            <span className="text-gray-400">Station Bin: </span>
-            <span className="font-mono font-bold text-emerald-400">
+          <div className="border border-[#E4DFD2] bg-white px-3 py-1.5">
+            <span className="text-gray-500">Station Bin: </span>
+            <span className="font-mono font-bold text-emerald-700">
               {itemsInStationBin.length}/4 Cleared
             </span>
           </div>
@@ -524,13 +546,13 @@ export default function BuildoffArenaAnimation() {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setIsPlaying(!isPlaying)}
-              className="rounded-lg bg-amber-400 px-3.5 py-1.5 font-bold text-[#001A23] transition hover:bg-amber-300"
+              className="bg-[#23232A] px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-black"
             >
               {isPlaying ? 'Pause' : 'Play'}
             </button>
             <button
               onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
-              className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 font-mono font-semibold text-white transition hover:bg-white/15"
+              className="border border-[#23232A]/25 bg-white px-2.5 py-1.5 font-mono font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
             >
               {speed}x
             </button>
@@ -538,11 +560,11 @@ export default function BuildoffArenaAnimation() {
         </div>
       </div>
 
-      <div className="grid gap-4 p-4 lg:grid-cols-[1.5fr_1.05fr]">
+      <div className="grid gap-4 bg-white p-4 lg:grid-cols-[1.5fr_1.05fr]">
         {/* VIEW 1: TOP-DOWN AUTONOMOUS ARENA */}
-        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#F7F4EB]">
-          <div className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-md bg-[#001A23]/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white uppercase backdrop-blur-sm">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+        <div className="relative overflow-hidden border border-[#E4DFD2] bg-[#FAF7EF]">
+          <div className="absolute top-3 left-3 z-10 flex items-center gap-2 bg-[#23232A]/90 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white uppercase backdrop-blur-sm">
+            <span className="h-2 w-2 rounded-full bg-[#FFC433]" />
             Top-Down Arena Navigation & Dynamic Avoidance
           </div>
 
@@ -560,7 +582,7 @@ export default function BuildoffArenaAnimation() {
               height="388"
               rx="14"
               fill="none"
-              stroke="#1E293B"
+              stroke="#23232A"
               strokeWidth="3"
             />
 
@@ -617,8 +639,9 @@ export default function BuildoffArenaAnimation() {
               </text>
             </g>
 
+            {/* GLOBAL PLANNED ROUTE (updates dynamically once replanned) */}
             <path
-              d="M 128 335 C 88 175, 120 72, 206 72 C 355 72, 385 200, 326 295 C 510 300, 548 225, 598 98 C 545 245, 370 335, 122 335 C 340 320, 470 235, 631 275"
+              d={globalPlannedPath}
               fill="none"
               stroke="#65A30D"
               strokeWidth="2.5"
@@ -626,28 +649,36 @@ export default function BuildoffArenaAnimation() {
               opacity="0.55"
             />
 
-            {time >= 7.0 && time <= 11.2 && (
+            {/* DYNAMIC REPLANNING VISUALIZATION */}
+            {time >= REPLAN_TIME && time <= 11.2 && (
               <g>
+                {/* Blocked portion of the original planned path */}
                 <line
-                  x1="206"
-                  y1="72"
+                  x1="236"
+                  y1="128"
                   x2="326"
                   y2="295"
                   stroke="#EF4444"
-                  strokeWidth="2"
+                  strokeWidth="2.5"
                   strokeDasharray="4 4"
-                  opacity="0.7"
+                  opacity="0.85"
                 />
+                {/* Newly computed detour path drawing out from the replan point */}
                 <path
-                  d="M 206 72 C 355 72, 385 200, 326 295"
+                  d="M 236 128 C 355 135, 375 225, 326 295"
                   fill="none"
                   stroke="#16A34A"
                   strokeWidth="3.5"
+                  pathLength={100}
+                  strokeDasharray={100}
+                  strokeDashoffset={100 * (1 - detourRevealProgress)}
                 />
-                <rect x="308" y="118" width="116" height="18" rx="4" fill="#16A34A" />
+                {/* Replan inflection point marker */}
+                <circle cx="236" cy="128" r="4.5" fill="#16A34A" stroke="#FFF" strokeWidth="1.5" />
+                <rect x="302" y="148" width="118" height="18" rx="4" fill="#16A34A" />
                 <text
-                  x="366"
-                  y="130"
+                  x="361"
+                  y="160"
                   textAnchor="middle"
                   fill="#FFF"
                   fontSize="8.5"
@@ -665,7 +696,7 @@ export default function BuildoffArenaAnimation() {
                 width="92"
                 height="100"
                 rx="10"
-                fill="#0F172A"
+                fill="#23232A"
                 stroke="#334155"
                 strokeWidth="2.5"
               />
@@ -675,7 +706,7 @@ export default function BuildoffArenaAnimation() {
                 width="64"
                 height="56"
                 rx="6"
-                fill="#FBBF24"
+                fill="#FFC433"
                 stroke="#D97706"
                 strokeWidth="2"
               />
@@ -741,7 +772,7 @@ export default function BuildoffArenaAnimation() {
                     strokeDasharray="4 3"
                   />
                   <circle cx="0" cy="0" r="13" fill="#334155" stroke="#0F172A" strokeWidth="2" />
-                  <circle cx="0" cy="0" r="5" fill="#F59E0B" />
+                  <circle cx="0" cy="0" r="5" fill="#FFC433" />
                   <text
                     x="0"
                     y="-34"
@@ -829,16 +860,16 @@ export default function BuildoffArenaAnimation() {
                 </g>
               ))}
 
-              <rect x="-22" y="-22" width="44" height="6" rx="2" fill="#0F172A" />
-              <rect x="-22" y="16" width="44" height="6" rx="2" fill="#0F172A" />
+              <rect x="-22" y="-22" width="44" height="6" rx="2" fill="#23232A" />
+              <rect x="-22" y="16" width="44" height="6" rx="2" fill="#23232A" />
               <rect
                 x="-24"
                 y="-17"
                 width="48"
                 height="34"
                 rx="6"
-                fill="#FBBF24"
-                stroke="#0F172A"
+                fill="#FFC433"
+                stroke="#23232A"
                 strokeWidth="2"
               />
 
@@ -872,7 +903,7 @@ export default function BuildoffArenaAnimation() {
                   y1="0"
                   x2={topDownReach}
                   y2="0"
-                  stroke="#0F172A"
+                  stroke="#23232A"
                   strokeWidth="5"
                   strokeLinecap="round"
                 />
@@ -881,7 +912,7 @@ export default function BuildoffArenaAnimation() {
                   y1="0"
                   x2={topDownReach}
                   y2="0"
-                  stroke="#F59E0B"
+                  stroke="#FFC433"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
@@ -891,7 +922,7 @@ export default function BuildoffArenaAnimation() {
                       ? `M ${topDownReach} -3.5 L ${topDownReach + 8} -1.5 M ${topDownReach} 3.5 L ${topDownReach + 8} 1.5`
                       : `M ${topDownReach} -6 L ${topDownReach + 8} -5.5 M ${topDownReach} 6 L ${topDownReach + 8} 5.5`
                   }
-                  stroke="#0F172A"
+                  stroke="#23232A"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                   fill="none"
@@ -907,22 +938,22 @@ export default function BuildoffArenaAnimation() {
                       strokeWidth="1.2"
                     />
                   )}
-                <circle cx="0" cy="0" r="5.5" fill="#1E293B" stroke="#FBBF24" strokeWidth="1.5" />
+                <circle cx="0" cy="0" r="5.5" fill="#1E293B" stroke="#FFC433" strokeWidth="1.5" />
               </g>
             </g>
           </svg>
         </div>
 
         {/* VIEW 2: LIVE SIDE-PROFILE KINEMATICS, SCROLLING GROUND & RAMP CAM */}
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#071E26] p-4">
-          <div className="flex flex-col items-start gap-2 border-b border-white/10 pb-2.5">
+        <div className="relative flex flex-col justify-between overflow-hidden border border-[#E4DFD2] bg-[#FAF7EF] p-4">
+          <div className="flex flex-col items-start gap-2 border-b border-[#E4DFD2] pb-2.5">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
-              <span className="text-[11px] font-bold tracking-wider text-white uppercase">
+              <span className="h-2 w-2 rounded-full bg-amber-600" />
+              <span className="text-[11px] font-bold tracking-wider text-[#001A23] uppercase">
                 Side-Profile Cam: IK Arm, 10 L Bin & Terrain
               </span>
             </div>
-            <span className="rounded bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+            <span className="border border-amber-300/80 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
               {binTiltDeg > 5
                 ? 'ACTION: HYDRAULIC BIN DUMP'
                 : activePickItem
@@ -949,25 +980,25 @@ export default function BuildoffArenaAnimation() {
                   y1="0"
                   x2="20"
                   y2="0"
-                  stroke="#38BDF8"
+                  stroke="#0284C7"
                   strokeWidth="2"
                   opacity="0.35"
                 />
-                <line x1="12" y1="3" x2="4" y2="15" stroke="#334155" strokeWidth="2" />
-                <line x1="32" y1="3" x2="24" y2="15" stroke="#334155" strokeWidth="2" />
+                <line x1="12" y1="3" x2="4" y2="15" stroke="#CBD5E1" strokeWidth="2" />
+                <line x1="32" y1="3" x2="24" y2="15" stroke="#CBD5E1" strokeWidth="2" />
               </pattern>
             </defs>
 
-            <rect x="0" y="212" width="350" height="22" fill="#0F172A" />
+            <rect x="0" y="212" width="350" height="22" fill="#EAE5D9" />
             <rect x="0" y="212" width="350" height="18" fill="url(#movingGroundTicks)" />
-            <line x1="0" y1="212" x2="350" y2="212" stroke="#FBBF24" strokeWidth="2.5" />
+            <line x1="0" y1="212" x2="350" y2="212" stroke="#23232A" strokeWidth="2.5" />
 
             {deckElevation > 0.2 && (
               <g>
                 <polygon
                   points={`35,${212} 85,${212 - deckElevation} 350,${212 - deckElevation} 350,212`}
-                  fill="#1E293B"
-                  stroke="#F59E0B"
+                  fill="#E4DFD2"
+                  stroke="#64748B"
                   strokeWidth="2"
                 />
                 <line
@@ -975,7 +1006,7 @@ export default function BuildoffArenaAnimation() {
                   y1={212 - deckElevation}
                   x2="350"
                   y2={212 - deckElevation}
-                  stroke="#38BDF8"
+                  stroke="#0284C7"
                   strokeWidth="2.5"
                   strokeDasharray="14 12"
                   strokeDashoffset={groundScrollOffset}
@@ -984,7 +1015,7 @@ export default function BuildoffArenaAnimation() {
                   x="215"
                   y={226 - deckElevation}
                   textAnchor="middle"
-                  fill="#FBBF24"
+                  fill="#475569"
                   fontSize="8.5"
                   fontWeight="bold"
                 >
@@ -1001,8 +1032,8 @@ export default function BuildoffArenaAnimation() {
                   width="56"
                   height="76"
                   rx="5"
-                  fill="#1E293B"
-                  stroke="#FBBF24"
+                  fill="#23232A"
+                  stroke="#D97706"
                   strokeWidth="2.5"
                 />
                 <rect x="6" y="8" width="44" height="52" rx="3" fill="#0F172A" />
@@ -1023,7 +1054,7 @@ export default function BuildoffArenaAnimation() {
                   x="28"
                   y="71"
                   textAnchor="middle"
-                  fill="#FBBF24"
+                  fill="#FFC433"
                   fontSize="7.5"
                   fontWeight="bold"
                 >
@@ -1041,14 +1072,14 @@ export default function BuildoffArenaAnimation() {
                   height="22"
                   rx="3"
                   fill={approachingItem.color}
-                  stroke="#FFF"
-                  strokeWidth="1.5"
+                  stroke="#23232A"
+                  strokeWidth="1.2"
                 />
                 <text
                   x="0"
                   y="-15"
                   textAnchor="middle"
-                  fill="#38BDF8"
+                  fill="#0284C7"
                   fontSize="8"
                   fontWeight="bold"
                 >
@@ -1064,7 +1095,7 @@ export default function BuildoffArenaAnimation() {
                   y1="142"
                   x2={125 - Math.sin((binTiltDeg * Math.PI) / 180) * 35}
                   y2={136 - Math.cos((binTiltDeg * Math.PI) / 180) * 38}
-                  stroke="#94A3B8"
+                  stroke="#64748B"
                   strokeWidth="5"
                   strokeLinecap="round"
                 />
@@ -1077,8 +1108,8 @@ export default function BuildoffArenaAnimation() {
                   width="68"
                   height="56"
                   rx="4"
-                  fill="#0F172A"
-                  stroke="#64748B"
+                  fill="#1E293B"
+                  stroke="#475569"
                   strokeWidth="2"
                 />
                 <line
@@ -1131,7 +1162,7 @@ export default function BuildoffArenaAnimation() {
                   y1="84"
                   x2={80 - Math.sin((binTiltDeg - 1.1 * Math.PI) / 180) * 52}
                   y2={84 + Math.cos((binTiltDeg - 1.1 * Math.PI) / 180) * 52}
-                  stroke="#F59E0B"
+                  stroke="#FFC433"
                   strokeWidth="3.5"
                   strokeLinecap="round"
                 />
@@ -1140,7 +1171,7 @@ export default function BuildoffArenaAnimation() {
                   x="114"
                   y="95"
                   textAnchor="middle"
-                  fill="#38BDF8"
+                  fill="#FFC433"
                   fontSize="8"
                   fontWeight="bold"
                 >
@@ -1148,26 +1179,25 @@ export default function BuildoffArenaAnimation() {
                 </text>
               </g>
 
-              <rect x="155" y="96" width="6" height="46" fill="#0F172A" />
+              <rect x="155" y="96" width="6" height="46" fill="#23232A" />
               <rect
                 x="146"
                 y="84"
                 width="24"
                 height="14"
                 rx="3.5"
-                fill="#1E293B"
-                stroke="#38BDF8"
+                fill="#23232A"
+                stroke="#0284C7"
                 strokeWidth="1.5"
               />
               <circle cx="163" cy="91" r="3" fill="#38BDF8" />
 
-              {/* FIX: Vision Detection Ray now perfectly tracks the height of the item on the floor */}
               {activePickItem && pickProgress < 0.25 && (
                 <polygon
                   points={`166,91 246,${itemSideY - 6} 272,${itemSideY - 6}`}
-                  fill="rgba(56, 189, 248, 0.15)"
-                  stroke="#38BDF8"
-                  strokeWidth="0.8"
+                  fill="rgba(2, 132, 199, 0.14)"
+                  stroke="#0284C7"
+                  strokeWidth="0.9"
                   strokeDasharray="3 2"
                 />
               )}
@@ -1178,8 +1208,8 @@ export default function BuildoffArenaAnimation() {
                 width="154"
                 height="46"
                 rx="8"
-                fill="#F59E0B"
-                stroke="#0F172A"
+                fill="#FFC433"
+                stroke="#23232A"
                 strokeWidth="2"
               />
               <line
@@ -1187,7 +1217,7 @@ export default function BuildoffArenaAnimation() {
                 y1="154"
                 x2="133"
                 y2="171"
-                stroke="#0F172A"
+                stroke="#23232A"
                 strokeWidth="3.5"
                 strokeLinecap="round"
               />
@@ -1196,7 +1226,7 @@ export default function BuildoffArenaAnimation() {
                 y1="154"
                 x2="145"
                 y2="171"
-                stroke="#0F172A"
+                stroke="#23232A"
                 strokeWidth="3.5"
                 strokeLinecap="round"
               />
@@ -1205,7 +1235,7 @@ export default function BuildoffArenaAnimation() {
                 y1="154"
                 x2="157"
                 y2="171"
-                stroke="#0F172A"
+                stroke="#23232A"
                 strokeWidth="3.5"
                 strokeLinecap="round"
               />
@@ -1219,11 +1249,11 @@ export default function BuildoffArenaAnimation() {
                     height="22"
                     rx="3"
                     fill={activePickItem.color}
-                    stroke="#FFF"
-                    strokeWidth="1.5"
+                    stroke="#23232A"
+                    strokeWidth="1.2"
                   />
                   {itemState === 'falling_in_bin' && (
-                    <g stroke="#38BDF8" strokeWidth="1.5" strokeLinecap="round">
+                    <g stroke="#0284C7" strokeWidth="1.5" strokeLinecap="round">
                       <line x1="-5" y1="-15" x2="-5" y2="-24" />
                       <line x1="0" y1="-16" x2="0" y2="-28" />
                       <line x1="5" y1="-15" x2="5" y2="-24" />
@@ -1237,7 +1267,7 @@ export default function BuildoffArenaAnimation() {
                 y1={shoulderY}
                 x2={ik.ex}
                 y2={ik.ey}
-                stroke="#0F172A"
+                stroke="#23232A"
                 strokeWidth="13"
                 strokeLinecap="round"
               />
@@ -1246,7 +1276,7 @@ export default function BuildoffArenaAnimation() {
                 y1={shoulderY}
                 x2={ik.ex}
                 y2={ik.ey}
-                stroke="#FBBF24"
+                stroke="#FFC433"
                 strokeWidth="9"
                 strokeLinecap="round"
               />
@@ -1255,7 +1285,7 @@ export default function BuildoffArenaAnimation() {
                 y1={ik.ey}
                 x2={ik.wx}
                 y2={ik.wy}
-                stroke="#0F172A"
+                stroke="#23232A"
                 strokeWidth="11"
                 strokeLinecap="round"
               />
@@ -1264,7 +1294,7 @@ export default function BuildoffArenaAnimation() {
                 y1={ik.ey}
                 x2={ik.wx}
                 y2={ik.wy}
-                stroke="#FBBF24"
+                stroke="#FFC433"
                 strokeWidth="7"
                 strokeLinecap="round"
               />
@@ -1276,13 +1306,13 @@ export default function BuildoffArenaAnimation() {
                   width="24"
                   height="6"
                   rx="2"
-                  fill="#1E293B"
-                  stroke="#FBBF24"
+                  fill="#23232A"
+                  stroke="#FFC433"
                   strokeWidth="1.2"
                 />
                 <path
                   d={`M ${-jawSpread} 6 L ${-jawSpread} 20 L ${-jawSpread + 3} 23`}
-                  stroke="#F8FAFC"
+                  stroke="#23232A"
                   strokeWidth="3"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -1290,7 +1320,7 @@ export default function BuildoffArenaAnimation() {
                 />
                 <path
                   d={`M ${jawSpread} 6 L ${jawSpread} 20 L ${jawSpread - 3} 23`}
-                  stroke="#F8FAFC"
+                  stroke="#23232A"
                   strokeWidth="3"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -1302,23 +1332,23 @@ export default function BuildoffArenaAnimation() {
                 cx={shoulderX}
                 cy={shoulderY}
                 r="9"
-                fill="#1E293B"
-                stroke="#FBBF24"
+                fill="#23232A"
+                stroke="#FFC433"
                 strokeWidth="2.5"
               />
               <circle
                 cx={ik.ex}
                 cy={ik.ey}
                 r="7.5"
-                fill="#1E293B"
-                stroke="#FBBF24"
+                fill="#23232A"
+                stroke="#FFC433"
                 strokeWidth="2.5"
               />
-              <circle cx={ik.wx} cy={ik.wy} r="6" fill="#1E293B" stroke="#38BDF8" strokeWidth="2" />
+              <circle cx={ik.wx} cy={ik.wy} r="6" fill="#23232A" stroke="#0284C7" strokeWidth="2" />
 
               {[106, 196].map((wheelX) => (
                 <g key={wheelX} transform={`translate(${wheelX}, 188) rotate(${wheelRotDeg})`}>
-                  <circle cx="0" cy="0" r="21" fill="#0F172A" stroke="#334155" strokeWidth="3.5" />
+                  <circle cx="0" cy="0" r="21" fill="#23232A" stroke="#475569" strokeWidth="3.5" />
                   {[0, 60, 120].map((ang) => (
                     <line
                       key={ang}
@@ -1326,18 +1356,18 @@ export default function BuildoffArenaAnimation() {
                       y1={-16 * Math.sin((ang * Math.PI) / 180)}
                       x2={16 * Math.cos((ang * Math.PI) / 180)}
                       y2={16 * Math.sin((ang * Math.PI) / 180)}
-                      stroke="#475569"
+                      stroke="#64748B"
                       strokeWidth="2.5"
                     />
                   ))}
-                  <circle cx="0" cy="0" r="8" fill="#F59E0B" />
-                  <circle cx="0" cy="0" r="3" fill="#0F172A" />
+                  <circle cx="0" cy="0" r="8" fill="#FFC433" />
+                  <circle cx="0" cy="0" r="3" fill="#23232A" />
                 </g>
               ))}
             </g>
           </svg>
 
-          <div className="grid grid-cols-5 gap-1.5 border-t border-white/10 pt-3 text-center text-[10px]">
+          <div className="grid grid-cols-5 gap-1.5 border-t border-[#E4DFD2] pt-3 text-center text-[10px]">
             {[
               {
                 id: '1. Find',
@@ -1353,7 +1383,11 @@ export default function BuildoffArenaAnimation() {
             ].map((rule, i) => (
               <div
                 key={i}
-                className={`rounded-md px-1 py-1 font-bold transition ${rule.active ? 'bg-amber-400 text-[#001A23]' : 'bg-white/5 text-gray-400'}`}
+                className={`px-1 py-1 font-bold transition ${
+                  rule.active
+                    ? 'bg-[#23232A] text-[#FFC433]'
+                    : 'border border-[#E4DFD2] bg-white text-gray-500'
+                }`}
               >
                 {rule.id}
               </div>
@@ -1362,9 +1396,9 @@ export default function BuildoffArenaAnimation() {
         </div>
       </div>
 
-      <div className="border-t border-white/10 bg-[#001A23] px-6 py-3">
+      <div className="border-t border-[#E4DFD2] bg-[#FAF7EF] px-6 py-3">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-mono text-xs text-gray-400">
+          <span className="font-mono text-xs font-medium text-gray-600">
             {time.toFixed(1)}s / {TOTAL_DURATION}s
           </span>
           <input
@@ -1377,12 +1411,12 @@ export default function BuildoffArenaAnimation() {
               setIsPlaying(false);
               setTime(parseFloat(e.target.value));
             }}
-            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-700 accent-amber-400"
+            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-[#E4DFD2] accent-[#23232A]"
           />
           <div className="hidden gap-2 text-[11px] sm:flex">
             {[
               { label: 'Pick #1', t: 4.5 },
-              { label: 'Avoid Moving Obs', t: 8.2 },
+              { label: 'Avoid Moving Obs', t: 7.7 },
               { label: 'Ramp Climb', t: 15.2 },
               { label: 'Raised Pick #3', t: 17.5 },
               { label: 'Empty 10L Bin', t: 24.2 },
@@ -1391,7 +1425,7 @@ export default function BuildoffArenaAnimation() {
               <button
                 key={bookmark.label}
                 onClick={() => setTime(bookmark.t)}
-                className="rounded bg-white/10 px-2.5 py-1 font-semibold text-gray-300 transition hover:bg-amber-400 hover:text-[#001A23]"
+                className="border border-[#E4DFD2] bg-white px-2.5 py-1 font-semibold text-[#23232A] transition-colors hover:border-[#23232A] hover:bg-[#23232A] hover:text-[#FFC433]"
               >
                 {bookmark.label}
               </button>

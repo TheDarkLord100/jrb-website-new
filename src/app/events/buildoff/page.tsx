@@ -4,11 +4,14 @@ import { buildMetadata } from '@/lib/metadata';
 import BuildoffArenaAnimation from '@/components/sections/events/BuildoffArenaAnimation';
 import AnnouncementSidebar from '@/components/sections/events/AnnouncementSidebar';
 import { getAnnouncementsByType } from '@/lib/supabase/queries';
-import { Mail, Phone } from 'lucide-react';
+import { ChevronDown, Mail, Phone } from 'lucide-react';
 import Card from '@/components/ui/Card';
 
 const BROCHURE_URL =
   'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_brochure.pdf';
+
+const RULEBOOK_URL =
+  'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_rulebook.pdf';
 
 export const metadata = buildMetadata({
   title: 'BuildOff 2026 — The Autonomous Garbage-Collecting Robot Challenge',
@@ -121,11 +124,34 @@ const PHASE_1_TIMELINE = [
 ];
 
 const COMING_SOON = [
-  { title: 'Registration', note: 'Opens in December 2026.' },
-  { title: 'Rulebook', note: 'Rounds, deliverables, scoring and exact dates.' },
-  { title: 'Challenge & arena', note: 'The full mission and arena layout.' },
-  { title: 'Knowledge sessions', note: 'ROS 2, SLAM and perception, alongside the rounds.' },
-  { title: 'FAQ', note: 'Answers to common questions about taking part.' },
+  { title: 'Knowledge sessions', note: 'ROS 2, SLAM and perception, alongside the rounds.' }
+];
+
+const FAQS = [
+  {
+    q: 'Who is eligible to participate in BuildOff 2026?',
+    a: 'BuildOff 2026 is open to all currently enrolled IIT Delhi students across UG, PG, and PhD programmes. Each team must have between 3 and 5 members.',
+  },
+  {
+    q: 'What is the registration fee and how do we pay?',
+    a: 'The registration fee is ₹1,000 per team. Submit your team details on the registration page first — payment instructions and confirmation steps will be shared directly with the team captain.',
+  },
+  {
+    q: 'Do we need our own robot hardware to take part?',
+    a: 'No. Phase 1 (December 2026 – March 2027) runs completely in simulation, so a laptop is all your team needs to get started. Details for the planned Phase 2 hardware stage will be announced with the Phase 1 results.',
+  },
+  {
+    q: 'We are new to ROS 2 or SLAM — can we still participate?',
+    a: 'Yes. Knowledge sessions covering ROS 2, SLAM, and perception will run alongside the rounds.',
+  },
+  {
+    q: 'Are manual controls or off-board processing allowed during the run?',
+    a: 'No. The robot must operate fully autonomously with no human at the controls — navigation, object classification, path planning, and manipulation must all run onboard without tethers.',
+  },
+  {
+    q: 'Where can we find exact round deadlines, deliverables, and scoring criteria?',
+    a: 'All round deliverables, arena specifications, and scoring rules are detailed in the BuildOff 2026 Rulebook available for download above. Any schedule updates will be posted in the Announcements sidebar.',
+  },
 ];
 
 export default async function BuildoffPage() {
@@ -133,6 +159,17 @@ export default async function BuildoffPage() {
 
   return (
     <div className="bg-gray-50 pb-20">
+      <div className="border-t-2 border-b border-[#E4DFD2] border-[#FFC433] bg-amber-50 px-4 py-2.5 text-center text-xs text-[#23232A] sm:text-sm">
+        <span className="font-bold text-[#001A23]">Registrations are open now</span>
+        <span className="mx-2 text-[#E4DFD2]">|</span>
+        <span className="text-gray-600">Teams of 3–5 IIT Delhi students</span>
+        <Link
+          href="/events/buildoff/register"
+          className="ml-3 inline-block font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
+        >
+          Register now →
+        </Link>
+      </div>
       {/* 1. HERO */}
       <section className="relative w-full overflow-hidden border-b border-[#E4DFD2] bg-[#FAF7EF]">
         <div className="absolute inset-x-0 top-0 h-1 bg-[#FFC433]" />
@@ -161,15 +198,21 @@ export default async function BuildoffPage() {
               Autonomy for a better tomorrow
             </p>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-gray-600 sm:text-base">
-              Form a team, build an autonomous robot and prove it in simulation, and deploy it in real world. This year&apos;s
-              challenge: a robot that keeps public spaces clean by finding and collecting litter on
-              its own.
+              Form a team, build an autonomous robot and prove it in simulation, and deploy it in
+              real world. This year&apos;s challenge: a robot that keeps public spaces clean by
+              finding and collecting litter on its own.
             </p>
             <p className="mt-6 text-sm font-semibold text-[#23232A]">
               Phase 1 · December 2026 – March 2027
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                href="/events/buildoff/register"
+                className="bg-[#23232A] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
+              >
+                Register your team <span className="text-[#FFC433]">→</span>
+              </Link>
               <a
                 href="#about"
                 className="bg-[#23232A] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
@@ -183,9 +226,6 @@ export default async function BuildoffPage() {
                 Partner with us
               </a>
             </div>
-            <p className="mt-4 text-xs font-semibold tracking-wide text-gray-500 uppercase">
-              Registration opens Dec 2026
-            </p>
           </div>
 
           <div className="flex justify-center lg:justify-end">
@@ -464,6 +504,10 @@ export default async function BuildoffPage() {
         </div>
       </section> */}
 
+      <section className="mx-auto max-w-[75rem] px-5 py-12">
+        <BuildoffArenaAnimation />
+      </section>
+
       {/* 3. TIMELINE */}
       <section id="timeline" className="mx-auto max-w-[75rem] px-5 py-16">
         <SectionHeading title="Timeline" />
@@ -553,8 +597,52 @@ export default async function BuildoffPage() {
         </div>
       </section> */}
 
-      {/* 4. PARTNER WITH US */}
-      <section id="sponsorship" className="mx-auto max-w-[75rem] px-5 py-16">
+      {/* 4A. RULEBOOK */}
+      <section id="rulebook" className="mx-auto max-w-[75rem] px-5 pt-16 pb-4">
+        <div className="relative overflow-hidden border-t-4 border-[#FFC433] bg-[#FAF7EF] ring-1 ring-[#E4DFD2]">
+          <img
+            src="/Assets/buildoff/buildoff-circuit-pattern.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -bottom-24 hidden w-[420px] md:block"
+          />
+
+          <div className="relative flex flex-col gap-6 p-6 sm:p-10 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-xl">
+              <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">
+                For participating teams
+              </p>
+              <h2 className="mt-3 font-serif text-2xl font-bold text-[#001A23] sm:text-3xl">
+                BuildOff 2026 Rulebook
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
+                Read the complete Phase 1 guidelines — rounds, deliverables, arena layout, scoring
+                criteria, and exact deadlines.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <a
+                href={RULEBOOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-[195px] bg-[#23232A] px-6 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-black"
+              >
+                Download rulebook <span className="text-[#FFC433]">↓</span>
+              </a>
+              <Link
+                href="/events/buildoff/register"
+                className="min-w-[115px] border border-[#23232A]/25 bg-white/60 px-6 py-3 text-center text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
+              >
+                Register
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4B. PARTNER WITH US */}
+      <section id="sponsorship" className="mx-auto max-w-[75rem] px-5 pt-4 pb-16">
         <div className="relative overflow-hidden border-t-4 border-[#FFC433] bg-[#FAF7EF] ring-1 ring-[#E4DFD2]">
           <img
             src="/Assets/buildoff/buildoff-circuit-pattern.svg"
@@ -582,13 +670,13 @@ export default async function BuildoffPage() {
                 href={BROCHURE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bg-[#23232A] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
+                className="min-w-[195px] bg-[#23232A] px-6 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-black"
               >
                 Download brochure <span className="text-[#FFC433]">↓</span>
               </a>
               <a
                 href="mailto:outreach.bird@iitd.ac.in?subject=BuildOff%202026%20partnership"
-                className="border border-[#23232A]/25 bg-white/60 px-6 py-3 text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
+                className="min-w-[115px] border border-[#23232A]/25 bg-white/60 px-6 py-3 text-center text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
               >
                 Email us
               </a>
@@ -600,7 +688,7 @@ export default async function BuildoffPage() {
       {/* 5. COMING SOON */}
       <section className="mx-auto max-w-[75rem] px-5 py-16">
         <SectionHeading eyebrow="Coming soon" title="More details on the way" />
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="mx-auto grid max-w-xs gap-4">
           {COMING_SOON.map((item) => (
             <li key={item.title} className="border border-dashed border-gray-300 bg-white/60 p-5">
               <p className="font-serif font-bold text-[#001A23]">{item.title}</p>
@@ -609,7 +697,7 @@ export default async function BuildoffPage() {
           ))}
         </ul>
         <p className="mt-6 text-center text-sm text-gray-500">
-          We&apos;ll post each one in Announcements as soon as it&apos;s out.
+          We'll post each one in Announcements as soon as it's out.
         </p>
       </section>
 
@@ -723,6 +811,28 @@ export default async function BuildoffPage() {
           </div>
         </div>
       </section> */}
+
+      {/* 5B. FAQs */}
+      <section id="faq" className="mx-auto max-w-[75rem] px-5 py-16">
+        <SectionHeading eyebrow="Questions" title="Frequently Asked Questions" />
+
+        <div className="mx-auto max-w-3xl divide-y divide-[#E4DFD2] border-t-2 border-[#FFC433] bg-white shadow-sm ring-1 ring-[#E4DFD2]">
+          {FAQS.map((item) => (
+            <details key={item.q} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 text-left font-serif text-base font-bold text-[#001A23] transition-colors hover:bg-[#FAF7EF] sm:text-lg [&::-webkit-details-marker]:hidden">
+                <span>{item.q}</span>
+                <ChevronDown
+                  size={18}
+                  className="shrink-0 text-amber-700 transition-transform duration-200 group-open:rotate-180"
+                />
+              </summary>
+              <div className="border-t border-[#E4DFD2]/70 bg-[#FAF7EF]/50 px-6 py-4 text-sm leading-relaxed text-gray-600">
+                {item.a}
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
 
       {/* 6. CONTACT */}
       <section className="mx-auto max-w-[75rem] px-5 py-16">
