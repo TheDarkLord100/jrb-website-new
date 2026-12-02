@@ -6,6 +6,7 @@ import AnnouncementSidebar from '@/components/sections/events/AnnouncementSideba
 import { getAnnouncementsByType } from '@/lib/supabase/queries';
 import { ChevronDown, Mail, Phone } from 'lucide-react';
 import Card from '@/components/ui/Card';
+import ScrollToTop from '@/components/ui/ScrollToTop';
 
 const BROCHURE_URL =
   'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_brochure.pdf';
@@ -156,9 +157,16 @@ const FAQS = [
 
 export default async function BuildoffPage() {
   const announcements = await getAnnouncementsByType('buildoff');
+  const isRulebookLive = await fetch(RULEBOOK_URL, {
+    method: 'HEAD',
+    next: { revalidate: 60 },
+  })
+    .then((res) => res.ok)
+    .catch(() => false);
 
   return (
     <div className="bg-gray-50 pb-20">
+      <ScrollToTop />
       <div className="border-t-2 border-b border-[#E4DFD2] border-[#FFC433] bg-amber-50 px-4 py-2.5 text-center text-xs text-[#23232A] sm:text-sm">
         <span className="font-bold text-[#001A23]">Registrations are open now</span>
         <span className="mx-2 text-[#E4DFD2]">|</span>
@@ -206,22 +214,22 @@ export default async function BuildoffPage() {
               Phase 1 · December 2026 – March 2027
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:inline-grid sm:w-auto sm:grid-cols-2">
               <Link
                 href="/events/buildoff/register"
-                className="bg-[#23232A] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
+                className="bg-[#23232A] px-6 py-3 text-center text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-black"
               >
                 Register your team <span className="text-[#FFC433]">→</span>
               </Link>
               <a
-                href="#about"
-                className="bg-[#23232A] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-black"
+                href="#arena"
+                className="bg-[#23232A] px-6 py-3 text-center text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-black"
               >
                 Explore the challenge <span className="text-[#FFC433]">→</span>
               </a>
               <a
                 href="#sponsorship"
-                className="border border-[#23232A]/25 px-6 py-3 text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
+                className="border border-[#23232A]/25 px-6 py-3 text-center text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700 sm:col-span-2"
               >
                 Partner with us
               </a>
@@ -407,7 +415,7 @@ export default async function BuildoffPage() {
                       <stop offset="1" stopColor="#F59E0B" />
                     </linearGradient>
                   </defs>
-                  
+
                   <path d="M70 170 L130 170 L140 190 L60 190 Z" fill="url(#goldGrad)" />
                   <rect x="75" y="150" width="50" height="20" fill="#B45309" />
                   <path d="M85 150 L115 150 L105 100 L95 100 Z" fill="url(#goldLight)" />
@@ -504,7 +512,9 @@ export default async function BuildoffPage() {
         </div>
       </section> */}
 
-      <section className="mx-auto max-w-[75rem] px-5 py-12">
+      {/* 2B. CHALLENGE AND ARENA */}
+      <section id="arena" className="mx-auto max-w-[75rem] scroll-mt-20 px-5 py-16">
+        <SectionHeading eyebrow="The Mission" title="Challenge and Arena" />
         <BuildoffArenaAnimation />
       </section>
 
@@ -533,8 +543,24 @@ export default async function BuildoffPage() {
 
           <p className="mt-8 border-t border-gray-100 pt-5 text-sm text-gray-500">
             Knowledge sessions on ROS 2, SLAM and perception run alongside the rounds. Exact dates,
-            deliverables and evaluation criteria for every round will be set out in the rulebook{' '}
-            <span className="font-semibold text-gray-600">(coming soon)</span>.
+            deliverables and evaluation criteria for every round{' '}
+            {isRulebookLive ? (
+              <>
+                are set out in the{' '}
+                <a
+                  href="#rulebook"
+                  className="font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
+                >
+                  rulebook
+                </a>
+                .
+              </>
+            ) : (
+              <>
+                will be set out in the rulebook{' '}
+                <span className="font-semibold text-gray-600">(coming soon)</span>.
+              </>
+            )}
           </p>
         </div>
 
@@ -622,14 +648,24 @@ export default async function BuildoffPage() {
             </div>
 
             <div className="flex shrink-0 flex-wrap gap-3">
-              <a
-                href={RULEBOOK_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-w-[195px] bg-[#23232A] px-6 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-black"
-              >
-                Download rulebook <span className="text-[#FFC433]">↓</span>
-              </a>
+              {isRulebookLive ? (
+                <a
+                  href={RULEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-[195px] bg-[#23232A] px-6 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-black"
+                >
+                  Download rulebook <span className="text-[#FFC433]">↓</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="min-w-[195px] cursor-not-allowed bg-[#23232A]/45 px-6 py-3 text-center text-sm font-semibold text-white"
+                >
+                  Rulebook coming soon
+                </button>
+              )}
               <Link
                 href="/events/buildoff/register"
                 className="min-w-[115px] border border-[#23232A]/25 bg-white/60 px-6 py-3 text-center text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
@@ -642,7 +678,7 @@ export default async function BuildoffPage() {
       </section>
 
       {/* 4B. PARTNER WITH US */}
-      <section id="sponsorship" className="mx-auto max-w-[75rem] px-5 pt-4 pb-16">
+      <section id="sponsorship" className="mx-auto max-w-[75rem] scroll-mt-28 px-5 pt-4 pb-16">
         <div className="relative overflow-hidden border-t-4 border-[#FFC433] bg-[#FAF7EF] ring-1 ring-[#E4DFD2]">
           <img
             src="/Assets/buildoff/buildoff-circuit-pattern.svg"
@@ -688,16 +724,19 @@ export default async function BuildoffPage() {
       {/* 5. COMING SOON */}
       <section className="mx-auto max-w-[75rem] px-5 py-16">
         <SectionHeading eyebrow="Coming soon" title="More details on the way" />
-        <ul className="mx-auto grid max-w-xs gap-4">
+        <ul className="mx-auto max-w-[250px] text-center">
           {COMING_SOON.map((item) => (
-            <li key={item.title} className="border border-dashed border-gray-300 bg-white/60 p-5">
+            <li
+              key={item.title}
+              className="border border-dashed border-gray-300 bg-white/60 px-4 py-4"
+            >
               <p className="font-serif font-bold text-[#001A23]">{item.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-gray-500">{item.note}</p>
             </li>
           ))}
         </ul>
         <p className="mt-6 text-center text-sm text-gray-500">
-          We'll post each one in Announcements as soon as it's out.
+          We'll post in Announcements as soon as it's out.
         </p>
       </section>
 

@@ -13,7 +13,14 @@ export const ADMIN_NAV: NavNode[] = [
     ],
   },
   { id: 'contact', label: 'contact', href: '/admin/dashboard/contact' },
-  { id: 'events', label: 'events', href: '/admin/dashboard/events' },
+  {
+    id: 'events',
+    label: 'events',
+    children: [
+      { id: 'events-all', label: 'all events', href: '/admin/dashboard/events' },
+      { id: 'buildoff', label: 'buildoff teams', href: '/admin/dashboard/buildoff' },
+    ],
+  },
   { id: 'industry', label: 'industry', href: '/admin/dashboard/industry' },
   { id: 'people', label: 'people', href: '/admin/dashboard/people' },
   {

@@ -8,6 +8,93 @@ const IITD_EMAIL_REGEX = /^[^\s@]+@([a-zA-Z0-9-]+\.)*iitd\.ac\.in$/i;
 const TEN_DIGIT_MOBILE_REGEX = /^\d{10}$/;
 const ENTRY_NUMBER_REGEX = /^[0-9]{4}[A-Za-z]{2,3}[A-Za-z0-9]{4,5}$/;
 
+type MemberInput = { name: string; entryNumber: string };
+
+function mapSubmissionError(
+  error: { message?: string; code?: string } | null,
+  members: MemberInput[]
+): { banner: string; fieldErrors: Record<string, string> } {
+  const raw = error?.message ?? '';
+  const code = error?.code ?? '';
+
+  if (raw.includes('DUPLICATE_CAPTAIN_EMAIL')) {
+    return {
+      banner: 'This captain email is already registered with another team.',
+      fieldErrors: {
+        captainEmail: 'This IIT Delhi email is already registered with another team.',
+      },
+    };
+  }
+
+  if (raw.includes('DUPLICATE_CAPTAIN_ENTRY:')) {
+    const entry = raw.split('DUPLICATE_CAPTAIN_ENTRY:')[1]?.trim();
+    return {
+      banner: `Entry number ${entry} is already registered with another team.`,
+      fieldErrors: {
+        captainEntryNumber: 'This entry number is already part of another registered team.',
+      },
+    };
+  }
+
+  if (raw.includes('DUPLICATE_MEMBER_ENTRY:')) {
+    const entry = raw.split('DUPLICATE_MEMBER_ENTRY:')[1]?.trim().toUpperCase();
+    const matchIndex = members.findIndex((m) => m.entryNumber.trim().toUpperCase() === entry);
+    const fieldErrors: Record<string, string> = {};
+    if (matchIndex !== -1) {
+      fieldErrors[`member_${matchIndex}_entryNumber`] =
+        'This entry number is already part of another registered team.';
+    }
+    return {
+      banner: `Member entry number ${entry} is already registered with another team. Each student can only join one team.`,
+      fieldErrors,
+    };
+  }
+
+  if (raw.includes('INVALID_TEAM_SIZE') || raw.includes('INVALID_MEMBERS')) {
+    return {
+      banner: 'A team must have between 3 and 5 members (including the captain).',
+      fieldErrors: {},
+    };
+  }
+
+  if (raw.includes('MISSING_MEMBER_FIELDS')) {
+    return {
+      banner: 'Please fill in the name and entry number for all team members.',
+      fieldErrors: {},
+    };
+  }
+
+  // Fallback for race-condition Postgres unique constraint violations
+  if (code === '23505' || raw.toLowerCase().includes('duplicate key')) {
+    if (raw.includes('captain_email')) {
+      return {
+        banner: 'This captain email is already registered with another team.',
+        fieldErrors: { captainEmail: 'This email is already registered.' },
+      };
+    }
+    return {
+      banner:
+        'One of the entered email addresses or entry numbers is already registered with another team.',
+      fieldErrors: {},
+    };
+  }
+
+  // Network / offline errors
+  if (raw.toLowerCase().includes('failed to fetch') || raw.toLowerCase().includes('network')) {
+    return {
+      banner: 'Unable to connect right now. Please check your internet connection and try again.',
+      fieldErrors: {},
+    };
+  }
+
+  // Generic safe fallback — never expose raw SQL/Supabase internals
+  return {
+    banner:
+      'We could not complete your registration right now. Please verify your details and try again, or contact the student coordinator if this persists.',
+    fieldErrors: {},
+  };
+}
+
 export default function BuildoffRegistrationForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [teamSize, setTeamSize] = useState<number>(3);
@@ -23,7 +110,7 @@ export default function BuildoffRegistrationForm() {
   const [captainMobile, setCaptainMobile] = useState('');
   const [captainAltMobile, setCaptainAltMobile] = useState('');
 
-  const [members, setMembers] = useState([
+  const [members, setMembers] = useState<MemberInput[]>([
     { name: '', entryNumber: '' },
     { name: '', entryNumber: '' },
   ]);
@@ -76,7 +163,6 @@ export default function BuildoffRegistrationForm() {
   const validateForm = (): Record<string, string> => {
     const errors: Record<string, string> = {};
 
-    // 1. Team Name
     const trimmedTeam = teamName.trim();
     if (!trimmedTeam) {
       errors.teamName = 'Team name is required.';
@@ -84,7 +170,6 @@ export default function BuildoffRegistrationForm() {
       errors.teamName = 'Team name must be at least 2 characters.';
     }
 
-    // 2. Captain Details
     const trimmedCaptainName = captainName.trim();
     if (!trimmedCaptainName) {
       errors.captainName = "Captain's name is required.";
@@ -120,7 +205,6 @@ export default function BuildoffRegistrationForm() {
       }
     }
 
-    // 3. Dynamic Team Members + Duplicate Entry Number Check
     const seenEntries = new Set<string>();
     if (trimmedCaptainEntry) {
       seenEntries.add(trimmedCaptainEntry);
@@ -157,7 +241,7 @@ export default function BuildoffRegistrationForm() {
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setErrorMessage('Please fix the highlighted fields before submitting.');
+      setErrorMessage('Please fix the highlighted fields above before submitting.');
       return;
     }
 
@@ -165,44 +249,26 @@ export default function BuildoffRegistrationForm() {
     setIsLoading(true);
 
     try {
-      const { data: teamData, error: teamError } = await supabase
-        .from('buildoff_teams')
-        .insert([
-          {
-            team_name: teamName.trim(),
-            captain_name: captainName.trim(),
-            captain_email: captainEmail.trim().toLowerCase(),
-            captain_entry_number: captainEntryNumber.trim().toUpperCase(),
-            captain_mobile: captainMobile.trim(),
-            captain_alt_mobile: captainAltMobile.trim() || null,
-          },
-        ])
-        .select()
-        .single();
+      const { error: rpcError } = await supabase.rpc('register_buildoff_team', {
+        p_team_name: teamName.trim(),
+        p_captain_name: captainName.trim(),
+        p_captain_email: captainEmail.trim().toLowerCase(),
+        p_captain_entry_number: captainEntryNumber.trim().toUpperCase(),
+        p_captain_mobile: captainMobile.trim(),
+        p_captain_alt_mobile: captainAltMobile.trim() || null,
+        p_members: members.map((member) => ({
+          name: member.name.trim(),
+          entry_number: member.entryNumber.trim().toUpperCase(),
+        })),
+      });
 
-      if (teamError) throw teamError;
-
-      const teamId = teamData.id;
-
-      const captainPayload = {
-        team_id: teamId,
-        member_name: captainName.trim(),
-        entry_number: captainEntryNumber.trim().toUpperCase(),
-        is_captain: true,
-      };
-
-      const membersPayload = members.map((member) => ({
-        team_id: teamId,
-        member_name: member.name.trim(),
-        entry_number: member.entryNumber.trim().toUpperCase(),
-        is_captain: false,
-      }));
-
-      const { error: membersError } = await supabase
-        .from('buildoff_team_members')
-        .insert([captainPayload, ...membersPayload]);
-
-      if (membersError) throw membersError;
+      if (rpcError) {
+        console.error('Registration RPC error:', rpcError);
+        const mapped = mapSubmissionError(rpcError, members);
+        setFieldErrors(mapped.fieldErrors);
+        setErrorMessage(mapped.banner);
+        return;
+      }
 
       setSubmittedTeamName(teamName.trim());
       setShowSuccessModal(true);
@@ -220,9 +286,12 @@ export default function BuildoffRegistrationForm() {
         { name: '', entryNumber: '' },
       ]);
       setFieldErrors({});
-    } catch (error: any) {
-      console.error('Registration error:', error.message);
-      setErrorMessage(error.message || 'Something went wrong. Please try again.');
+    } catch (error: unknown) {
+      console.error('Unexpected registration error:', error);
+      const errObj = error instanceof Error ? { message: error.message } : null;
+      const mapped = mapSubmissionError(errObj, members);
+      setFieldErrors(mapped.fieldErrors);
+      setErrorMessage(mapped.banner);
     } finally {
       setIsLoading(false);
     }
@@ -238,7 +307,16 @@ export default function BuildoffRegistrationForm() {
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate className="space-y-10 text-left">
+      <form
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+            e.preventDefault();
+          }
+        }}
+        noValidate
+        className="space-y-10 text-left"
+      >
         {/* 1. TEAM DETAILS */}
         <div className="space-y-5">
           <div className="border-b border-[#E4DFD2] pb-3">
@@ -409,7 +487,7 @@ export default function BuildoffRegistrationForm() {
             {members.map((member, index) => (
               <div
                 key={index}
-                className="grid gap-4 border border-l-2 border-[#E4DFD2] border-l-[#FFC433] bg-[#FAF7EF] p-5 sm:grid-cols-2"
+                className="grid gap-4 border border-[#E4DFD2] border-l-2 border-l-[#FFC433] bg-[#FAF7EF] p-5 sm:grid-cols-2"
               >
                 <div>
                   <label className={labelClass}>Member {index + 2} Name</label>
@@ -450,8 +528,11 @@ export default function BuildoffRegistrationForm() {
 
         {/* INLINE ERROR BANNER */}
         {errorMessage && (
-          <div className="border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-800">
-            <strong className="font-semibold">Registration failed:</strong> {errorMessage}
+          <div
+            role="alert"
+            className="border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-800"
+          >
+            {errorMessage}
           </div>
         )}
 
@@ -515,7 +596,7 @@ export default function BuildoffRegistrationForm() {
                   <>
                     Team <strong className="text-[#001A23]">{submittedTeamName}</strong> has been
                     registered. We will contact your team captain soon with next steps and payment
-                    details.
+                    details for the registration fee.
                   </>
                 ) : (
                   'Your team has been registered. We will contact you soon with next steps and payment details.'
