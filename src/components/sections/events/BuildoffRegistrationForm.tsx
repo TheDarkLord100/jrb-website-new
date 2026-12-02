@@ -249,7 +249,7 @@ export default function BuildoffRegistrationForm() {
     setIsLoading(true);
 
     try {
-      const { error: rpcError } = await supabase.rpc('register_buildoff_team', {
+      const { error: rpcError } = await supabase!.rpc('register_buildoff_team', {
         p_team_name: teamName.trim(),
         p_captain_name: captainName.trim(),
         p_captain_email: captainEmail.trim().toLowerCase(),

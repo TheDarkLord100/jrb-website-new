@@ -36,7 +36,7 @@ export default function BuildoffTeamsTable() {
     if (isRefresh) setRefreshing(true);
     setError(null);
 
-    const { data, error: fetchError } = await supabase
+    const { data, error: fetchError } = await supabase!
       .from('buildoff_teams')
       .select('*, buildoff_team_members(*)')
       .order('created_at', { ascending: false });
@@ -109,7 +109,7 @@ export default function BuildoffTeamsTable() {
     }
 
     setDeletingId(team.id);
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await supabase!
       .from('buildoff_teams')
       .delete()
       .eq('id', team.id);
