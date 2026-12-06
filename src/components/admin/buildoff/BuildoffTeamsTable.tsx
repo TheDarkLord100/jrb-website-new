@@ -1,28 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
-
-interface BuildoffMember {
-  id: string;
-  team_id: string;
-  member_name: string;
-  entry_number: string;
-  is_captain: boolean;
-  created_at: string;
-}
-
-interface BuildoffTeam {
-  id: string;
-  team_name: string;
-  captain_name: string;
-  captain_email: string;
-  captain_entry_number: string;
-  captain_mobile: string | null;
-  captain_alt_mobile: string | null;
-  created_at: string;
-  buildoff_team_members: BuildoffMember[];
-}
+import { deleteBuildoffTeam, getBuildoffTeams, type BuildoffTeam } from '@/lib/supabase/queries';
 
 export default function BuildoffTeamsTable() {
   const [teams, setTeams] = useState<BuildoffTeam[] | null>(null);
@@ -36,15 +15,12 @@ export default function BuildoffTeamsTable() {
     if (isRefresh) setRefreshing(true);
     setError(null);
 
-    const { data, error: fetchError } = await supabase
-      .from('buildoff_teams')
-      .select('*, buildoff_team_members(*)')
-      .order('created_at', { ascending: false });
+    const { data, error: fetchError } = await getBuildoffTeams();
 
     if (fetchError) {
-      setError(fetchError.message);
+      setError(fetchError);
     } else {
-      setTeams((data as BuildoffTeam[]) ?? []);
+      setTeams(data);
     }
 
     setRefreshing(false);
@@ -68,8 +44,7 @@ export default function BuildoffTeamsTable() {
         (team.captain_mobile ?? '').includes(q);
 
       const matchesMember = team.buildoff_team_members.some(
-        (m) =>
-          m.member_name.toLowerCase().includes(q) || m.entry_number.toLowerCase().includes(q)
+        (m) => m.member_name.toLowerCase().includes(q) || m.entry_number.toLowerCase().includes(q)
       );
 
       return matchesTeam || matchesMember;
@@ -109,14 +84,10 @@ export default function BuildoffTeamsTable() {
     }
 
     setDeletingId(team.id);
-    const { error: deleteError } = await supabase
-      .from('buildoff_teams')
-      .delete()
-      .eq('id', team.id);
+    const ok = await deleteBuildoffTeam(team.id);
 
-    if (deleteError) {
+    if (!ok) {
       alert('Failed to delete team. Check the console for details.');
-      console.error('Delete team error:', deleteError);
     } else {
       setTeams((prev) => prev!.filter((t) => t.id !== team.id));
       if (selectedTeam?.id === team.id) setSelectedTeam(null);
@@ -213,79 +184,79 @@ export default function BuildoffTeamsTable() {
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200 bg-white text-sm">
           <thead className="bg-gray-50">
-          <tr>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Team
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Captain
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Contact
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Members
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Registered
-            </th>
-            <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
-          </tr>
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Team
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Captain
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Contact
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Members
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Registered
+              </th>
+              <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
+            </tr>
           </thead>
 
           <tbody className="divide-y divide-gray-100">
-          {filteredTeams.length === 0 && (
-            <tr>
-              <td colSpan={6} className="py-16 text-center text-gray-400">
-                {search ? 'No teams match your search.' : 'No teams registered yet.'}
-              </td>
-            </tr>
-          )}
+            {filteredTeams.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-16 text-center text-gray-400">
+                  {search ? 'No teams match your search.' : 'No teams registered yet.'}
+                </td>
+              </tr>
+            )}
 
-          {filteredTeams.map((team) => (
-            <tr key={team.id} className="hover:bg-gray-50">
-              <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
-                {team.team_name}
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-700">{team.captain_name}</div>
-                <div className="font-mono text-xs text-gray-400">{team.captain_entry_number}</div>
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-600">{team.captain_email}</div>
-                <div className="text-xs text-gray-400">
-                  {team.captain_mobile || '—'}
-                  {team.captain_alt_mobile ? ` / ${team.captain_alt_mobile}` : ''}
-                </div>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTeam(team)}
-                  className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
-                >
-                  {team.buildoff_team_members.length} members
-                </button>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap text-gray-500">
-                {new Date(team.created_at).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => deleteTeam(team)}
-                  disabled={deletingId === team.id}
-                  className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                >
-                  {deletingId === team.id ? 'Deleting…' : 'Delete'}
-                </button>
-              </td>
-            </tr>
-          ))}
+            {filteredTeams.map((team) => (
+              <tr key={team.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
+                  {team.team_name}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-700">{team.captain_name}</div>
+                  <div className="font-mono text-xs text-gray-400">{team.captain_entry_number}</div>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-600">{team.captain_email}</div>
+                  <div className="text-xs text-gray-400">
+                    {team.captain_mobile || '—'}
+                    {team.captain_alt_mobile ? ` / ${team.captain_alt_mobile}` : ''}
+                  </div>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTeam(team)}
+                    className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                  >
+                    {team.buildoff_team_members.length} members
+                  </button>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-gray-500">
+                  {new Date(team.created_at).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => deleteTeam(team)}
+                    disabled={deletingId === team.id}
+                    className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    {deletingId === team.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -387,9 +358,7 @@ export default function BuildoffTeamsTable() {
                           </span>
                         )}
                       </div>
-                      <span className="font-mono text-xs text-gray-500">
-                        {member.entry_number}
-                      </span>
+                      <span className="font-mono text-xs text-gray-500">{member.entry_number}</span>
                     </li>
                   ))}
               </ul>

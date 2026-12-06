@@ -8,11 +8,11 @@ import { ChevronDown, Mail, Phone } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import ScrollToTop from '@/components/ui/ScrollToTop';
 
-const BROCHURE_URL =
-  'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_brochure.pdf';
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 
-const RULEBOOK_URL =
-  'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_rulebook.pdf';
+const BROCHURE_URL = `${SUPABASE_URL}/storage/v1/object/public/documents/events/buildoff_brochure.pdf`;
+
+const RULEBOOK_URL = `${SUPABASE_URL}/storage/v1/object/public/documents/events/buildoff_rulebook.pdf`;
 
 export const metadata = buildMetadata({
   title: 'BuildOff 2026 — The Autonomous Garbage-Collecting Robot Challenge',
@@ -157,12 +157,14 @@ const FAQS = [
 
 export default async function BuildoffPage() {
   const announcements = await getAnnouncementsByType('buildoff');
-  const isRulebookLive = await fetch(RULEBOOK_URL, {
-    method: 'HEAD',
-    next: { revalidate: 60 },
-  })
-    .then((res) => res.ok)
-    .catch(() => false);
+  const isRulebookLive = SUPABASE_URL
+    ? await fetch(RULEBOOK_URL, {
+        method: 'HEAD',
+        next: { revalidate: 60 },
+      })
+        .then((res) => res.ok)
+        .catch(() => false)
+    : false;
 
   return (
     <div className="bg-gray-50 pb-20">

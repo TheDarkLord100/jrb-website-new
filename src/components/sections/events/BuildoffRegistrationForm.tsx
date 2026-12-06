@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase/client';
+import { registerBuildoffTeam } from '@/lib/supabase/queries';
 
 const IITD_EMAIL_REGEX = /^[^\s@]+@([a-zA-Z0-9-]+\.)*iitd\.ac\.in$/i;
 const TEN_DIGIT_MOBILE_REGEX = /^\d{10}$/;
@@ -249,14 +249,14 @@ export default function BuildoffRegistrationForm() {
     setIsLoading(true);
 
     try {
-      const { error: rpcError } = await supabase.rpc('register_buildoff_team', {
-        p_team_name: teamName.trim(),
-        p_captain_name: captainName.trim(),
-        p_captain_email: captainEmail.trim().toLowerCase(),
-        p_captain_entry_number: captainEntryNumber.trim().toUpperCase(),
-        p_captain_mobile: captainMobile.trim(),
-        p_captain_alt_mobile: captainAltMobile.trim() || null,
-        p_members: members.map((member) => ({
+      const { error: rpcError } = await registerBuildoffTeam({
+        teamName: teamName.trim(),
+        captainName: captainName.trim(),
+        captainEmail: captainEmail.trim().toLowerCase(),
+        captainEntryNumber: captainEntryNumber.trim().toUpperCase(),
+        captainMobile: captainMobile.trim(),
+        captainAltMobile: captainAltMobile.trim() || null,
+        members: members.map((member) => ({
           name: member.name.trim(),
           entry_number: member.entryNumber.trim().toUpperCase(),
         })),
@@ -487,7 +487,7 @@ export default function BuildoffRegistrationForm() {
             {members.map((member, index) => (
               <div
                 key={index}
-                className="grid gap-4 border border-[#E4DFD2] border-l-2 border-l-[#FFC433] bg-[#FAF7EF] p-5 sm:grid-cols-2"
+                className="grid gap-4 border border-l-2 border-[#E4DFD2] border-l-[#FFC433] bg-[#FAF7EF] p-5 sm:grid-cols-2"
               >
                 <div>
                   <label className={labelClass}>Member {index + 2} Name</label>
