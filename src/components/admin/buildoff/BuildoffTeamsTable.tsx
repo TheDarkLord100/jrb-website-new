@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { deleteBuildoffTeam, getBuildoffTeams, type BuildoffTeam } from '@/lib/supabase/queries';
+import { deleteBuildoffTeam, getBuildoffTeams } from '@/lib/supabase/queries';
+import type { BuildoffTeam } from '@/types/buildoff';
 
 export default function BuildoffTeamsTable() {
   const [teams, setTeams] = useState<BuildoffTeam[] | null>(null);
