@@ -131,11 +131,11 @@ const COMING_SOON = [
 const FAQS = [
   {
     q: 'Who is eligible to participate in BuildOff 2026?',
-    a: 'BuildOff 2026 is open to all currently enrolled IIT Delhi students across UG, PG, and PhD programmes. Each team must have between 3 and 5 members.',
+    a: 'BuildOff 2026 is open to currently enrolled college and university students across UG, PG, and PhD programmes. Each team must have 3 to 5 members from the same college, and external college teams must upload valid college ID cards during registration.',
   },
   {
     q: 'What is the registration fee and how do we pay?',
-    a: 'The registration fee is ₹1,000 per team. Submit your team details on the registration page first — payment instructions and confirmation steps will be shared directly with the team captain.',
+    a: 'The registration fee is ₹1,000 per team for IIT Delhi students and ₹2,500 per team for external colleges. Submit your team details on the registration page first — payment instructions and confirmation steps will be shared directly with the team captain.',
   },
   {
     q: 'Do we need our own robot hardware to take part?',
@@ -170,9 +170,7 @@ export default async function BuildoffPage() {
     <div className="bg-gray-50 pb-20">
       <ScrollToTop />
       <div className="border-t-2 border-b border-[#E4DFD2] border-[#FFC433] bg-amber-50 px-4 py-2.5 text-center text-xs text-[#23232A] sm:text-sm">
-        <span className="font-bold text-[#001A23]">Registrations are open now</span>
-        <span className="mx-2 text-[#E4DFD2]">|</span>
-        <span className="text-gray-600">Teams of 3–5 IIT Delhi students</span>
+        <span className="font-bold text-[#001A23]">Registrations are open</span>
         <Link
           href="/events/buildoff/register"
           className="ml-3 inline-block font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
@@ -698,8 +696,8 @@ export default async function BuildoffPage() {
                 Partner with BuildOff 2026
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
-                Support the next generation of roboticists at IIT Delhi. Our brochure covers
-                partnership options and what partners get.
+                Support the next generation of student roboticists competing at BuildOff 2026. Our
+                brochure covers partnership options and what partners get.
               </p>
             </div>
 

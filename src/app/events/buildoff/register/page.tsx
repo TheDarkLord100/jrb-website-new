@@ -5,7 +5,7 @@ import { buildMetadata } from '@/lib/metadata';
 export const metadata = buildMetadata({
   title: 'Register — BuildOff 2026',
   description:
-    'Register your team of 3–5 IIT Delhi students for BuildOff 2026, CoE-BIRD’s autonomous robotics challenge.',
+    'Register your college team of 3–5 students for BuildOff 2026, CoE-BIRD’s autonomous robotics challenge.',
   path: '/events/buildoff/register',
 });
 
@@ -36,8 +36,8 @@ export default function BuildoffRegisterPage() {
                 Team Registration
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
-                Register your team for Phase 1 of BuildOff 2026. Open to all IIT Delhi students
-                across UG, PG, and PhD programmes.
+                Register your team for Phase 1 of BuildOff 2026. Open to currently enrolled students
+                across IIT Delhi and other colleges (UG, PG, and PhD programmes).
               </p>
             </div>
 
@@ -65,16 +65,21 @@ export default function BuildoffRegisterPage() {
               <ul className="mt-4 space-y-3 text-sm leading-relaxed text-gray-600">
                 <li className="border-l-2 border-[#FFC433] pl-3">
                   <strong className="text-[#001A23]">Team size:</strong> 3 to 5 currently enrolled
-                  IIT Delhi students.
+                  students from the same college or university.
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
-                  <strong className="text-[#001A23]">Registration fee:</strong> ₹1,000 per team
-                  (payment details will be shared with the captain after registration).
+                  <strong className="text-[#001A23]">Registration fee:</strong> ₹1,000 per team for
+                  IIT Delhi students and ₹2,500 per team for external colleges (payment details will
+                  be shared with the captain after registration).
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
-                  <strong className="text-[#001A23]">Captain's email:</strong> Use a valid{' '}
-                  <span className="font-mono text-xs text-[#23232A]">@iitd.ac.in</span> address for
-                  all round communications.
+                  <strong className="text-[#001A23]">IIT Delhi teams:</strong> Captain must use a
+                  valid <span className="font-mono text-xs text-[#23232A]">@iitd.ac.in</span>{' '}
+                  address for all round communications.
+                </li>
+                <li className="border-l-2 border-[#FFC433] pl-3">
+                  <strong className="text-[#001A23]">External college teams:</strong> Keep valid
+                  college ID cards (JPG, PNG, or PDF · max 3 MB each) ready for every team member.
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
                   <strong className="text-[#001A23]">No hardware needed yet:</strong> Phase 1
@@ -88,7 +93,7 @@ export default function BuildoffRegisterPage() {
                 Need help?
               </p>
               <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                Facing an issue with registration or entry numbers? Reach out to the student
+                Facing an issue with registration or ID uploads? Reach out to the student
                 coordinator at{' '}
                 <a
                   href="mailto:jrb252024@iitd.ac.in"

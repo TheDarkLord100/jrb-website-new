@@ -2,26 +2,66 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { registerBuildoffTeam } from '@/lib/supabase/queries';
+import { registerBuildoffTeam, uploadBuildoffIdCard } from '@/lib/supabase/queries';
 
 const IITD_EMAIL_REGEX = /^[^\s@]+@([a-zA-Z0-9-]+\.)*iitd\.ac\.in$/i;
+const GENERAL_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEN_DIGIT_MOBILE_REGEX = /^\d{10}$/;
-const ENTRY_NUMBER_REGEX = /^[0-9]{4}[A-Za-z]{2,3}[A-Za-z0-9]{4,5}$/;
+const IITD_ENTRY_NUMBER_REGEX = /^[0-9]{4}[A-Za-z]{2,3}[A-Za-z0-9]{4,5}$/;
+const EXTERNAL_ROLL_REGEX = /^[A-Za-z0-9/_-]{3,30}$/;
 
-type MemberInput = { name: string; entryNumber: string };
+const MAX_ID_FILE_BYTES = 3 * 1024 * 1024; // 3 MB
+const ALLOWED_ID_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+
+type MemberInput = {
+  name: string;
+  entryNumber: string;
+  idFile: File | null;
+};
+
+function validateIdCardFile(file: File | null, label: string): string | null {
+  if (!file) {
+    return `${label} college ID card is required.`;
+  }
+  if (!ALLOWED_ID_MIME_TYPES.has(file.type)) {
+    return 'Only JPG, PNG, or PDF files are accepted.';
+  }
+  if (file.size > MAX_ID_FILE_BYTES) {
+    return 'File size must be 3 MB or less.';
+  }
+  return null;
+}
 
 function mapSubmissionError(
   error: { message?: string; code?: string } | null,
-  members: MemberInput[]
+  members: MemberInput[],
+  isIitd: boolean
 ): { banner: string; fieldErrors: Record<string, string> } {
   const raw = error?.message ?? '';
   const code = error?.code ?? '';
+  const idLabel = isIitd ? 'entry number' : 'roll / college ID number';
+
+  if (raw.includes('MISSING_COLLEGE_NAME')) {
+    return {
+      banner: 'Please enter your college or university name.',
+      fieldErrors: { collegeName: 'College / university name is required.' },
+    };
+  }
+
+  if (raw.includes('MISSING_ID_CARD')) {
+    return {
+      banner: 'College ID card uploads are required for all team members.',
+      fieldErrors: {},
+    };
+  }
 
   if (raw.includes('DUPLICATE_CAPTAIN_EMAIL')) {
     return {
       banner: 'This captain email is already registered with another team.',
       fieldErrors: {
-        captainEmail: 'This IIT Delhi email is already registered with another team.',
+        captainEmail: isIitd
+          ? 'This IIT Delhi email is already registered with another team.'
+          : 'This email is already registered with another team.',
       },
     };
   }
@@ -29,9 +69,9 @@ function mapSubmissionError(
   if (raw.includes('DUPLICATE_CAPTAIN_ENTRY:')) {
     const entry = raw.split('DUPLICATE_CAPTAIN_ENTRY:')[1]?.trim();
     return {
-      banner: `Entry number ${entry} is already registered with another team.`,
+      banner: `Captain ${idLabel} ${entry} is already registered with another team from this college.`,
       fieldErrors: {
-        captainEntryNumber: 'This entry number is already part of another registered team.',
+        captainEntryNumber: `This ${idLabel} is already part of another registered team.`,
       },
     };
   }
@@ -42,10 +82,10 @@ function mapSubmissionError(
     const fieldErrors: Record<string, string> = {};
     if (matchIndex !== -1) {
       fieldErrors[`member_${matchIndex}_entryNumber`] =
-        'This entry number is already part of another registered team.';
+        `This ${idLabel} is already part of another registered team.`;
     }
     return {
-      banner: `Member entry number ${entry} is already registered with another team. Each student can only join one team.`,
+      banner: `Member ${idLabel} ${entry} is already registered with another team from this college. Each student can only join one team.`,
       fieldErrors,
     };
   }
@@ -59,7 +99,7 @@ function mapSubmissionError(
 
   if (raw.includes('MISSING_MEMBER_FIELDS')) {
     return {
-      banner: 'Please fill in the name and entry number for all team members.',
+      banner: `Please fill in the name and ${idLabel} for all team members.`,
       fieldErrors: {},
     };
   }
@@ -73,8 +113,7 @@ function mapSubmissionError(
       };
     }
     return {
-      banner:
-        'One of the entered email addresses or entry numbers is already registered with another team.',
+      banner: `One of the entered email addresses or ${idLabel}s is already registered with another team.`,
       fieldErrors: {},
     };
   }
@@ -97,22 +136,28 @@ function mapSubmissionError(
 
 export default function BuildoffRegistrationForm() {
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState<'idle' | 'uploading' | 'submitting'>('idle');
   const [teamSize, setTeamSize] = useState<number>(3);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [submittedTeamName, setSubmittedTeamName] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fileInputResetKey, setFileInputResetKey] = useState(0);
 
+  const [isIitd, setIsIitd] = useState<boolean>(true);
+  const [collegeName, setCollegeName] = useState('');
   const [teamName, setTeamName] = useState('');
+
   const [captainName, setCaptainName] = useState('');
   const [captainEmail, setCaptainEmail] = useState('');
   const [captainEntryNumber, setCaptainEntryNumber] = useState('');
   const [captainMobile, setCaptainMobile] = useState('');
   const [captainAltMobile, setCaptainAltMobile] = useState('');
+  const [captainIdFile, setCaptainIdFile] = useState<File | null>(null);
 
   const [members, setMembers] = useState<MemberInput[]>([
-    { name: '', entryNumber: '' },
-    { name: '', entryNumber: '' },
+    { name: '', entryNumber: '', idFile: null },
+    { name: '', entryNumber: '', idFile: null },
   ]);
 
   const clearFieldError = (key: string) => {
@@ -124,6 +169,19 @@ export default function BuildoffRegistrationForm() {
     });
   };
 
+  const handleInstitutionChange = (nextIsIitd: boolean) => {
+    if (nextIsIitd === isIitd) return;
+    setIsIitd(nextIsIitd);
+    setErrorMessage(null);
+    setFieldErrors({});
+    if (nextIsIitd) {
+      setCollegeName('');
+      setCaptainIdFile(null);
+      setMembers((prev) => prev.map((m) => ({ ...m, idFile: null })));
+      setFileInputResetKey((k) => k + 1);
+    }
+  };
+
   const handleTeamSizeChange = (size: number) => {
     setTeamSize(size);
     const membersNeeded = size - 1;
@@ -131,7 +189,7 @@ export default function BuildoffRegistrationForm() {
     setMembers((prev) => {
       const newMembers = [...prev];
       while (newMembers.length < membersNeeded) {
-        newMembers.push({ name: '', entryNumber: '' });
+        newMembers.push({ name: '', entryNumber: '', idFile: null });
       }
       if (newMembers.length > membersNeeded) {
         newMembers.length = membersNeeded;
@@ -160,8 +218,26 @@ export default function BuildoffRegistrationForm() {
     clearFieldError(`member_${index}_${field}`);
   };
 
+  const handleMemberFileChange = (index: number, file: File | null) => {
+    setMembers((prev) => {
+      const newMembers = [...prev];
+      newMembers[index] = { ...newMembers[index], idFile: file };
+      return newMembers;
+    });
+    clearFieldError(`member_${index}_idFile`);
+  };
+
   const validateForm = (): Record<string, string> => {
     const errors: Record<string, string> = {};
+
+    if (!isIitd) {
+      const trimmedCollege = collegeName.trim();
+      if (!trimmedCollege) {
+        errors.collegeName = 'College / university name is required.';
+      } else if (trimmedCollege.length < 3) {
+        errors.collegeName = 'Please enter the full college or university name.';
+      }
+    }
 
     const trimmedTeam = teamName.trim();
     if (!trimmedTeam) {
@@ -177,16 +253,22 @@ export default function BuildoffRegistrationForm() {
 
     const trimmedEmail = captainEmail.trim();
     if (!trimmedEmail) {
-      errors.captainEmail = 'IIT Delhi email is required.';
-    } else if (!IITD_EMAIL_REGEX.test(trimmedEmail)) {
+      errors.captainEmail = isIitd ? 'IIT Delhi email is required.' : 'Email address is required.';
+    } else if (isIitd && !IITD_EMAIL_REGEX.test(trimmedEmail)) {
       errors.captainEmail = 'Please enter a valid @iitd.ac.in email address.';
+    } else if (!isIitd && !GENERAL_EMAIL_REGEX.test(trimmedEmail)) {
+      errors.captainEmail = 'Please enter a valid email address.';
     }
 
     const trimmedCaptainEntry = captainEntryNumber.trim().toUpperCase();
     if (!trimmedCaptainEntry) {
-      errors.captainEntryNumber = 'Entry number is required.';
-    } else if (!ENTRY_NUMBER_REGEX.test(trimmedCaptainEntry)) {
+      errors.captainEntryNumber = isIitd
+        ? 'Entry number is required.'
+        : 'Roll number / college ID number is required.';
+    } else if (isIitd && !IITD_ENTRY_NUMBER_REGEX.test(trimmedCaptainEntry)) {
       errors.captainEntryNumber = 'Enter a valid IIT Delhi entry number (e.g. 2023EE10123).';
+    } else if (!isIitd && !EXTERNAL_ROLL_REGEX.test(trimmedCaptainEntry)) {
+      errors.captainEntryNumber = 'Use 3–30 alphanumeric characters (letters, numbers, /, -, _).';
     }
 
     const trimmedMobile = captainMobile.trim();
@@ -205,6 +287,13 @@ export default function BuildoffRegistrationForm() {
       }
     }
 
+    if (!isIitd) {
+      const capFileError = validateIdCardFile(captainIdFile, "Captain's");
+      if (capFileError) {
+        errors.captainIdFile = capFileError;
+      }
+    }
+
     const seenEntries = new Set<string>();
     if (trimmedCaptainEntry) {
       seenEntries.add(trimmedCaptainEntry);
@@ -219,15 +308,28 @@ export default function BuildoffRegistrationForm() {
       }
 
       if (!mEntry) {
-        errors[`member_${index}_entryNumber`] = `Member ${index + 2} entry number is required.`;
-      } else if (!ENTRY_NUMBER_REGEX.test(mEntry)) {
+        errors[`member_${index}_entryNumber`] = isIitd
+          ? `Member ${index + 2} entry number is required.`
+          : `Member ${index + 2} roll / college ID number is required.`;
+      } else if (isIitd && !IITD_ENTRY_NUMBER_REGEX.test(mEntry)) {
         errors[`member_${index}_entryNumber`] =
           'Enter a valid IIT Delhi entry number (e.g. 2023ME20456).';
-      } else if (seenEntries.has(mEntry)) {
+      } else if (!isIitd && !EXTERNAL_ROLL_REGEX.test(mEntry)) {
         errors[`member_${index}_entryNumber`] =
-          'Duplicate entry number — each team member must be unique.';
+          'Use 3–30 alphanumeric characters (letters, numbers, /, -, _).';
+      } else if (seenEntries.has(mEntry)) {
+        errors[`member_${index}_entryNumber`] = isIitd
+          ? 'Duplicate entry number — each team member must be unique.'
+          : 'Duplicate ID number — each team member must be unique.';
       } else {
         seenEntries.add(mEntry);
+      }
+
+      if (!isIitd) {
+        const mFileError = validateIdCardFile(member.idFile, `Member ${index + 2}`);
+        if (mFileError) {
+          errors[`member_${index}_idFile`] = mFileError;
+        }
       }
     });
 
@@ -249,22 +351,54 @@ export default function BuildoffRegistrationForm() {
     setIsLoading(true);
 
     try {
+      let captainIdCardPath: string | null = null;
+      let memberIdCardPaths: (string | null)[] = members.map(() => null);
+
+      if (!isIitd) {
+        setLoadingStep('uploading');
+        const folderId = crypto.randomUUID();
+
+        const uploadResults = await Promise.all([
+          uploadBuildoffIdCard(captainIdFile!, folderId, 'captain'),
+          ...members.map((member, idx) =>
+            uploadBuildoffIdCard(member.idFile!, folderId, `member_${idx + 2}`)
+          ),
+        ]);
+
+        const failedUpload = uploadResults.find((res) => res.error || !res.path);
+        if (failedUpload) {
+          setErrorMessage(
+            'Could not upload one or more College ID files. Please check your file format (JPG, PNG, or PDF under 3 MB) and try again.'
+          );
+          return;
+        }
+
+        captainIdCardPath = uploadResults[0].path;
+        memberIdCardPaths = uploadResults.slice(1).map((res) => res.path);
+      }
+
+      setLoadingStep('submitting');
+
       const { error: rpcError } = await registerBuildoffTeam({
         teamName: teamName.trim(),
+        isIitd,
+        collegeName: isIitd ? 'IIT Delhi' : collegeName.trim(),
         captainName: captainName.trim(),
         captainEmail: captainEmail.trim().toLowerCase(),
         captainEntryNumber: captainEntryNumber.trim().toUpperCase(),
         captainMobile: captainMobile.trim(),
         captainAltMobile: captainAltMobile.trim() || null,
-        members: members.map((member) => ({
+        captainIdCardPath,
+        members: members.map((member, idx) => ({
           name: member.name.trim(),
           entry_number: member.entryNumber.trim().toUpperCase(),
+          id_card_path: memberIdCardPaths[idx],
         })),
       });
 
       if (rpcError) {
         console.error('Registration RPC error:', rpcError);
-        const mapped = mapSubmissionError(rpcError, members);
+        const mapped = mapSubmissionError(rpcError, members, isIitd);
         setFieldErrors(mapped.fieldErrors);
         setErrorMessage(mapped.banner);
         return;
@@ -274,26 +408,31 @@ export default function BuildoffRegistrationForm() {
       setShowSuccessModal(true);
 
       // Reset form
+      setIsIitd(true);
+      setCollegeName('');
       setTeamName('');
       setCaptainName('');
       setCaptainEmail('');
       setCaptainEntryNumber('');
       setCaptainMobile('');
       setCaptainAltMobile('');
+      setCaptainIdFile(null);
       setTeamSize(3);
       setMembers([
-        { name: '', entryNumber: '' },
-        { name: '', entryNumber: '' },
+        { name: '', entryNumber: '', idFile: null },
+        { name: '', entryNumber: '', idFile: null },
       ]);
       setFieldErrors({});
+      setFileInputResetKey((k) => k + 1);
     } catch (error: unknown) {
       console.error('Unexpected registration error:', error);
       const errObj = error instanceof Error ? { message: error.message } : null;
-      const mapped = mapSubmissionError(errObj, members);
+      const mapped = mapSubmissionError(errObj, members, isIitd);
       setFieldErrors(mapped.fieldErrors);
       setErrorMessage(mapped.banner);
     } finally {
       setIsLoading(false);
+      setLoadingStep('idle');
     }
   };
 
@@ -317,14 +456,86 @@ export default function BuildoffRegistrationForm() {
         noValidate
         className="space-y-10 text-left"
       >
-        {/* 1. TEAM DETAILS */}
+        {/* 1. INSTITUTION & TEAM DETAILS */}
         <div className="space-y-5">
           <div className="border-b border-[#E4DFD2] pb-3">
             <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">
-              01 · Team Details
+              01 · Institution & Team Details
             </p>
-            <h2 className="mt-1 font-serif text-xl font-bold text-[#001A23]">Name your team</h2>
+            <h2 className="mt-1 font-serif text-xl font-bold text-[#001A23]">
+              Select your college
+            </h2>
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Institution">
+            {[
+              {
+                value: true,
+                title: 'IIT Delhi',
+                fee: '₹1,000 per team',
+                details: 'Requires @iitd.ac.in email & entry number',
+              },
+              {
+                value: false,
+                title: 'Other College / University',
+                fee: '₹2,500 per team',
+                details: 'Requires college ID cards for all members',
+              },
+            ].map((opt) => {
+              const active = isIitd === opt.value;
+              return (
+                <button
+                  key={opt.title}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => handleInstitutionChange(opt.value)}
+                  className={`group flex cursor-pointer items-start gap-3 border px-4 py-3.5 text-left transition-all ${
+                    active
+                      ? 'border-t-2 border-[#23232A] border-t-[#FFC433] bg-[#FAF7EF] shadow-xs'
+                      : 'border-[#E4DFD2] bg-white hover:border-gray-400 hover:bg-[#FAF7EF]/50'
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border transition-colors ${
+                      active
+                        ? 'border-[#23232A] bg-[#23232A] text-[#FFC433]'
+                        : 'border-gray-300 bg-white group-hover:border-gray-400'
+                    }`}
+                  >
+                    {active && <span className="h-1.5 w-1.5 bg-[#FFC433]" />}
+                  </span>
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="block text-sm font-semibold text-[#001A23]">{opt.title}</span>
+                    <span className="block text-xs font-semibold text-amber-800">{opt.fee}</span>
+                    <span className="block text-xs leading-relaxed text-gray-500">
+                      {opt.details}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {!isIitd && (
+            <div>
+              <label className={labelClass}>College / University Name</label>
+              <input
+                type="text"
+                required
+                value={collegeName}
+                onChange={(e) => {
+                  setCollegeName(e.target.value);
+                  clearFieldError('collegeName');
+                }}
+                placeholder="e.g. Delhi Technological University (DTU)"
+                className={getInputClass('collegeName')}
+              />
+              {fieldErrors.collegeName && (
+                <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.collegeName}</p>
+              )}
+            </div>
+          )}
 
           <div>
             <label className={labelClass}>Team Name</label>
@@ -373,7 +584,7 @@ export default function BuildoffRegistrationForm() {
               )}
             </div>
             <div>
-              <label className={labelClass}>IIT Delhi Email</label>
+              <label className={labelClass}>{isIitd ? 'IIT Delhi Email' : 'Email Address'}</label>
               <input
                 type="email"
                 required
@@ -382,7 +593,7 @@ export default function BuildoffRegistrationForm() {
                   setCaptainEmail(e.target.value);
                   clearFieldError('captainEmail');
                 }}
-                placeholder="entrynumber@iitd.ac.in"
+                placeholder={isIitd ? 'entrynumber@iitd.ac.in' : 'valid communication email'}
                 className={getInputClass('captainEmail')}
               />
               {fieldErrors.captainEmail && (
@@ -390,7 +601,9 @@ export default function BuildoffRegistrationForm() {
               )}
             </div>
             <div>
-              <label className={labelClass}>Entry Number</label>
+              <label className={labelClass}>
+                {isIitd ? 'Entry Number' : 'Roll Number / College ID'}
+              </label>
               <input
                 type="text"
                 required
@@ -399,7 +612,7 @@ export default function BuildoffRegistrationForm() {
                   setCaptainEntryNumber(e.target.value);
                   clearFieldError('captainEntryNumber');
                 }}
-                placeholder="e.g. 2023EE10123"
+                placeholder={isIitd ? 'e.g. 2023EE10123' : 'e.g. 2K23/ME/042'}
                 className={getInputClass('captainEntryNumber')}
               />
               {fieldErrors.captainEntryNumber && (
@@ -450,6 +663,32 @@ export default function BuildoffRegistrationForm() {
                 </p>
               )}
             </div>
+
+            {!isIitd && (
+              <div className="sm:col-span-2">
+                <label className={labelClass}>
+                  Captain's College ID Card{' '}
+                  <span className="font-normal text-gray-400 normal-case">
+                    (JPG, PNG, or PDF · max 3 MB)
+                  </span>
+                </label>
+                <input
+                  key={`captain-id-${fileInputResetKey}`}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  onChange={(e) => {
+                    setCaptainIdFile(e.target.files?.[0] ?? null);
+                    clearFieldError('captainIdFile');
+                  }}
+                  className={`${getInputClass('captainIdFile')} file:mr-4 file:border-0 file:bg-[#23232A] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-black`}
+                />
+                {fieldErrors.captainIdFile && (
+                  <p className="mt-1 text-xs font-medium text-red-600">
+                    {fieldErrors.captainIdFile}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -465,21 +704,30 @@ export default function BuildoffRegistrationForm() {
               </h2>
             </div>
 
-            <div className="flex items-center">
-              {[3, 4, 5].map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => handleTeamSizeChange(size)}
-                  className={`border px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    teamSize === size
-                      ? 'border-[#23232A] bg-[#23232A] text-[#FFC433]'
-                      : 'border-[#23232A]/25 bg-white text-[#23232A] hover:bg-[#FAF7EF]'
-                  }`}
-                >
-                  {size} Members
-                </button>
-              ))}
+            <div
+              className="inline-flex border border-[#E4DFD2] bg-[#FAF7EF] p-1"
+              role="radiogroup"
+              aria-label="Team size"
+            >
+              {[3, 4, 5].map((size) => {
+                const active = teamSize === size;
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => handleTeamSizeChange(size)}
+                    className={`cursor-pointer px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      active
+                        ? 'border-b-2 border-[#FFC433] bg-white text-[#001A23] shadow-xs'
+                        : 'text-gray-600 hover:text-[#001A23]'
+                    }`}
+                  >
+                    {size} Members
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -506,13 +754,15 @@ export default function BuildoffRegistrationForm() {
                   )}
                 </div>
                 <div>
-                  <label className={labelClass}>Member {index + 2} Entry Number</label>
+                  <label className={labelClass}>
+                    Member {index + 2} {isIitd ? 'Entry Number' : 'Roll / College ID'}
+                  </label>
                   <input
                     type="text"
                     required
                     value={member.entryNumber}
                     onChange={(e) => handleMemberChange(index, 'entryNumber', e.target.value)}
-                    placeholder="e.g. 2023ME20456"
+                    placeholder={isIitd ? 'e.g. 2023ME20456' : 'e.g. 2K23/EE/118'}
                     className={getInputClass(`member_${index}_entryNumber`)}
                   />
                   {fieldErrors[`member_${index}_entryNumber`] && (
@@ -521,6 +771,29 @@ export default function BuildoffRegistrationForm() {
                     </p>
                   )}
                 </div>
+
+                {!isIitd && (
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>
+                      Member {index + 2} College ID Card{' '}
+                      <span className="font-normal text-gray-400 normal-case">
+                        (JPG, PNG, or PDF · max 3 MB)
+                      </span>
+                    </label>
+                    <input
+                      key={`member-${index}-id-${fileInputResetKey}`}
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                      onChange={(e) => handleMemberFileChange(index, e.target.files?.[0] ?? null)}
+                      className={`${getInputClass(`member_${index}_idFile`)} file:mr-4 file:border-0 file:bg-[#23232A] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-black`}
+                    />
+                    {fieldErrors[`member_${index}_idFile`] && (
+                      <p className="mt-1 text-xs font-medium text-red-600">
+                        {fieldErrors[`member_${index}_idFile`]}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -539,8 +812,9 @@ export default function BuildoffRegistrationForm() {
         {/* SUBMIT BAR */}
         <div className="flex flex-col gap-4 border-t border-[#E4DFD2] pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-gray-600">
-            Registration fee: <strong className="text-[#001A23]">₹1,000 per team</strong> (payment
-            details shared after registration).
+            Registration fee:{' '}
+            <strong className="text-[#001A23]">{isIitd ? '₹1,000' : '₹2,500'} per team</strong>{' '}
+            (Payment details will be shared after registration).
           </p>
           <button
             type="submit"
@@ -548,7 +822,11 @@ export default function BuildoffRegistrationForm() {
             className="w-full shrink-0 bg-[#23232A] px-8 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-black disabled:opacity-60 sm:w-auto"
           >
             {isLoading ? (
-              'Processing...'
+              loadingStep === 'uploading' ? (
+                'Uploading ID Cards...'
+              ) : (
+                'Registering Team...'
+              )
             ) : (
               <>
                 Complete Registration <span className="text-[#FFC433]">→</span>

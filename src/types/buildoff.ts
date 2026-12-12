@@ -4,12 +4,15 @@ export interface BuildoffMember {
   member_name: string;
   entry_number: string;
   is_captain: boolean;
+  id_card_path: string | null;
   created_at: string;
 }
 
 export interface BuildoffTeam {
   id: string;
   team_name: string;
+  is_iitd: boolean;
+  college_name: string;
   captain_name: string;
   captain_email: string;
   captain_entry_number: string;
@@ -21,10 +24,17 @@ export interface BuildoffTeam {
 
 export interface RegisterBuildoffTeamInput {
   teamName: string;
+  isIitd: boolean;
+  collegeName: string;
   captainName: string;
   captainEmail: string;
   captainEntryNumber: string;
   captainMobile: string;
   captainAltMobile: string | null;
-  members: { name: string; entry_number: string }[];
+  captainIdCardPath: string | null;
+  members: {
+    name: string;
+    entry_number: string;
+    id_card_path: string | null;
+  }[];
 }
