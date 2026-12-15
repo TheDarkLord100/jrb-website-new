@@ -6,6 +6,7 @@ import AnnouncementSidebar from '@/components/sections/events/AnnouncementSideba
 import BuildoffRobotSvg from '@/components/illustrations/BuildoffRobotSvg'; // Imported our new asset
 import { getAnnouncementsByType } from '@/lib/supabase/queries';
 import { buildMetadata } from '@/lib/metadata';
+import { BUILDOFF_REGISTRATION_DEADLINE, BUILDOFF_REGISTRATION_OPEN } from '@/lib/buildoffConfig';
 
 export const metadata = buildMetadata({
   title: 'Events',
@@ -53,7 +54,9 @@ export default async function EventsPage() {
                       View details <span className="text-[#FFC433]">→</span>
                     </span>
                     <span className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase sm:text-xs">
-                      Registrations are open now
+                      {BUILDOFF_REGISTRATION_OPEN
+                        ? `Registrations open until ${BUILDOFF_REGISTRATION_DEADLINE}`
+                        : 'Registrations closed'}
                     </span>
                   </div>
                 </div>

@@ -1,50 +1,35 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
+import {
+  deleteBuildoffTeam,
+  getBuildoffIdCardUrl,
+  getBuildoffTeams,
+} from '@/lib/supabase/queries';
+import type { BuildoffTeam } from '@/types/buildoff';
 
-interface BuildoffMember {
-  id: string;
-  team_id: string;
-  member_name: string;
-  entry_number: string;
-  is_captain: boolean;
-  created_at: string;
-}
-
-interface BuildoffTeam {
-  id: string;
-  team_name: string;
-  captain_name: string;
-  captain_email: string;
-  captain_entry_number: string;
-  captain_mobile: string | null;
-  captain_alt_mobile: string | null;
-  created_at: string;
-  buildoff_team_members: BuildoffMember[];
-}
+type InstitutionFilter = 'all' | 'iitd' | 'external';
 
 export default function BuildoffTeamsTable() {
   const [teams, setTeams] = useState<BuildoffTeam[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [institutionFilter, setInstitutionFilter] = useState<InstitutionFilter>('all');
   const [selectedTeam, setSelectedTeam] = useState<BuildoffTeam | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openingIdPath, setOpeningIdPath] = useState<string | null>(null);
 
   const fetchTeams = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     setError(null);
 
-    const { data, error: fetchError } = await supabase!
-      .from('buildoff_teams')
-      .select('*, buildoff_team_members(*)')
-      .order('created_at', { ascending: false });
+    const { data, error: fetchError } = await getBuildoffTeams();
 
     if (fetchError) {
-      setError(fetchError.message);
+      setError(fetchError);
     } else {
-      setTeams((data as BuildoffTeam[]) ?? []);
+      setTeams(data);
     }
 
     setRefreshing(false);
@@ -57,11 +42,16 @@ export default function BuildoffTeamsTable() {
   const filteredTeams = useMemo(() => {
     if (!teams) return [];
     const q = search.trim().toLowerCase();
-    if (!q) return teams;
 
     return teams.filter((team) => {
+      if (institutionFilter === 'iitd' && !team.is_iitd) return false;
+      if (institutionFilter === 'external' && team.is_iitd) return false;
+
+      if (!q) return true;
+
       const matchesTeam =
         team.team_name.toLowerCase().includes(q) ||
+        team.college_name.toLowerCase().includes(q) ||
         team.captain_name.toLowerCase().includes(q) ||
         team.captain_email.toLowerCase().includes(q) ||
         team.captain_entry_number.toLowerCase().includes(q) ||
@@ -74,12 +64,15 @@ export default function BuildoffTeamsTable() {
 
       return matchesTeam || matchesMember;
     });
-  }, [teams, search]);
+  }, [teams, search, institutionFilter]);
 
-  const totalParticipants = useMemo(
-    () => (teams ?? []).reduce((sum, t) => sum + t.buildoff_team_members.length, 0),
-    [teams]
-  );
+  const counts = useMemo(() => {
+    const list = teams ?? [];
+    const iitd = list.filter((t) => t.is_iitd).length;
+    const external = list.length - iitd;
+    const participants = list.reduce((sum, t) => sum + t.buildoff_team_members.length, 0);
+    return { total: list.length, iitd, external, participants };
+  }, [teams]);
 
   if (error) {
     return (
@@ -109,14 +102,15 @@ export default function BuildoffTeamsTable() {
     }
 
     setDeletingId(team.id);
-    const { error: deleteError } = await supabase!
-      .from('buildoff_teams')
-      .delete()
-      .eq('id', team.id);
 
-    if (deleteError) {
+    const idCardPaths = team.buildoff_team_members
+      .map((m) => m.id_card_path)
+      .filter((p): p is string => Boolean(p));
+
+    const ok = await deleteBuildoffTeam(team.id, idCardPaths);
+
+    if (!ok) {
       alert('Failed to delete team. Check the console for details.');
-      console.error('Delete team error:', deleteError);
     } else {
       setTeams((prev) => prev!.filter((t) => t.id !== team.id));
       if (selectedTeam?.id === team.id) setSelectedTeam(null);
@@ -124,18 +118,33 @@ export default function BuildoffTeamsTable() {
     setDeletingId(null);
   };
 
+  const handleViewIdCard = async (path: string) => {
+    setOpeningIdPath(path);
+    const url = await getBuildoffIdCardUrl(path);
+    setOpeningIdPath(null);
+
+    if (!url) {
+      alert('Could not open ID card. Please try again.');
+      return;
+    }
+
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   const handleExportCsv = () => {
     const escapeCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
 
     const headers = [
       'Team Name',
+      'Institution',
+      'College Name',
       'Captain Name',
       'Captain Email',
-      'Captain Entry No',
+      'Captain Roll / Entry No',
       'Captain Mobile',
       'Alt Mobile',
       'Team Size',
-      'All Members (Name - Entry No)',
+      'All Members (Name - Roll / Entry No)',
       'Registered At',
     ];
 
@@ -149,6 +158,8 @@ export default function BuildoffTeamsTable() {
 
       return [
         team.team_name,
+        team.is_iitd ? 'IIT Delhi' : 'External',
+        team.college_name,
         team.captain_name,
         team.captain_email,
         team.captain_entry_number,
@@ -174,19 +185,45 @@ export default function BuildoffTeamsTable() {
     <div>
       {/* Top toolbar — matches EventsTable controls */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-gray-500">
-          <span className="font-semibold text-gray-700">{teams.length}</span>{' '}
-          {teams.length === 1 ? 'team' : 'teams'} ·{' '}
-          <span className="font-semibold text-gray-700">{totalParticipants}</span> students
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-gray-500">
+            <span className="font-semibold text-gray-700">{counts.total}</span>{' '}
+            {counts.total === 1 ? 'team' : 'teams'} ({counts.iitd} IITD · {counts.external}{' '}
+            external) ·{' '}
+            <span className="font-semibold text-gray-700">{counts.participants}</span> students
+          </p>
+
+          <div className="inline-flex rounded border border-gray-200 bg-white p-0.5 text-xs">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'iitd', label: 'IIT Delhi' },
+                { id: 'external', label: 'External' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setInstitutionFilter(tab.id)}
+                className={`rounded px-2.5 py-1 font-semibold transition-colors ${
+                  institutionFilter === tab.id
+                    ? 'bg-teal-700 text-white'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search team, captain, entry no..."
-            className="w-60 rounded border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 placeholder-gray-400 outline-none focus:border-teal-700"
+            placeholder="Search team, college, captain, ID..."
+            className="w-64 rounded border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 placeholder-gray-400 outline-none focus:border-teal-700"
           />
 
           <button
@@ -218,6 +255,9 @@ export default function BuildoffTeamsTable() {
               Team
             </th>
             <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              College
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
               Captain
             </th>
             <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
@@ -236,8 +276,10 @@ export default function BuildoffTeamsTable() {
           <tbody className="divide-y divide-gray-100">
           {filteredTeams.length === 0 && (
             <tr>
-              <td colSpan={6} className="py-16 text-center text-gray-400">
-                {search ? 'No teams match your search.' : 'No teams registered yet.'}
+              <td colSpan={7} className="py-16 text-center text-gray-400">
+                {search || institutionFilter !== 'all'
+                  ? 'No teams match your filter.'
+                  : 'No teams registered yet.'}
               </td>
             </tr>
           )}
@@ -248,8 +290,22 @@ export default function BuildoffTeamsTable() {
                 {team.team_name}
               </td>
               <td className="px-4 py-3">
+                <div className="text-gray-700">{team.college_name}</div>
+                <span
+                  className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                    team.is_iitd
+                      ? 'bg-teal-50 text-teal-700'
+                      : 'bg-amber-50 text-amber-800'
+                  }`}
+                >
+                    {team.is_iitd ? 'IITD' : 'External'}
+                  </span>
+              </td>
+              <td className="px-4 py-3">
                 <div className="text-gray-700">{team.captain_name}</div>
-                <div className="font-mono text-xs text-gray-400">{team.captain_entry_number}</div>
+                <div className="font-mono text-xs text-gray-400">
+                  {team.captain_entry_number}
+                </div>
               </td>
               <td className="px-4 py-3">
                 <div className="text-gray-600">{team.captain_email}</div>
@@ -265,6 +321,7 @@ export default function BuildoffTeamsTable() {
                   className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
                 >
                   {team.buildoff_team_members.length} members
+                  {!team.is_iitd ? ' · IDs' : ''}
                 </button>
               </td>
               <td className="px-4 py-3 whitespace-nowrap text-gray-500">
@@ -304,9 +361,23 @@ export default function BuildoffTeamsTable() {
           >
             <div className="flex items-start justify-between border-b border-gray-100 pb-3">
               <div>
-                <h3 className="font-serif text-lg font-semibold text-[#001A23]">
-                  {selectedTeam.team_name}
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-serif text-lg font-semibold text-[#001A23]">
+                    {selectedTeam.team_name}
+                  </h3>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      selectedTeam.is_iitd
+                        ? 'bg-teal-50 text-teal-700'
+                        : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {selectedTeam.is_iitd ? 'IITD' : 'External'}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs font-medium text-gray-600">
+                  {selectedTeam.college_name}
+                </p>
                 <p className="text-xs text-gray-400">
                   Registered{' '}
                   {new Date(selectedTeam.created_at).toLocaleDateString('en-IN', {
@@ -377,7 +448,7 @@ export default function BuildoffTeamsTable() {
                   .map((member) => (
                     <li
                       key={member.id}
-                      className="flex items-center justify-between px-3.5 py-2.5 text-sm"
+                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
                     >
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-gray-700">{member.member_name}</span>
@@ -387,9 +458,21 @@ export default function BuildoffTeamsTable() {
                           </span>
                         )}
                       </div>
-                      <span className="font-mono text-xs text-gray-500">
-                        {member.entry_number}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-xs text-gray-500">
+                          {member.entry_number}
+                        </span>
+                        {member.id_card_path && (
+                          <button
+                            type="button"
+                            onClick={() => handleViewIdCard(member.id_card_path!)}
+                            disabled={openingIdPath === member.id_card_path}
+                            className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            {openingIdPath === member.id_card_path ? 'Opening…' : 'View ID'}
+                          </button>
+                        )}
+                      </div>
                     </li>
                   ))}
               </ul>

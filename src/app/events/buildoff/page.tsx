@@ -7,17 +7,18 @@ import { getAnnouncementsByType } from '@/lib/supabase/queries';
 import { ChevronDown, Mail, Phone } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import ScrollToTop from '@/components/ui/ScrollToTop';
+import { BUILDOFF_REGISTRATION_DEADLINE, BUILDOFF_REGISTRATION_OPEN } from '@/lib/buildoffConfig';
 
-const BROCHURE_URL =
-  'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_brochure.pdf';
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 
-const RULEBOOK_URL =
-  'https://knoflbvmblkqbynlxsrp.supabase.co/storage/v1/object/public/documents/events/buildoff_rulebook.pdf';
+const BROCHURE_URL = `${SUPABASE_URL}/storage/v1/object/public/documents/events/buildoff_brochure.pdf`;
+
+const RULEBOOK_URL = `${SUPABASE_URL}/storage/v1/object/public/documents/events/buildoff_rulebook.pdf`;
 
 export const metadata = buildMetadata({
   title: 'BuildOff 2026 — The Autonomous Garbage-Collecting Robot Challenge',
   description:
-    'Autonomy for a Better Tomorrow. Join CoE-BIRD IIT Delhi’s five-month robotics buildathon (December 2026 – May 2027) to design, simulate, and build an autonomous mobile manipulator.',
+    'Autonomy for a Better Tomorrow. CoE-BIRD IIT Delhi’s robotics buildathon (January – May 2027), open to student teams from any college in India. Design and simulate an autonomous mobile manipulator, with Phase 1 held fully online.',
   path: '/events/buildoff',
 });
 
@@ -93,90 +94,122 @@ export const metadata = buildMetadata({
 
 const PHASE_1_TIMELINE = [
   {
-    when: 'December',
+    when: 'By 31 Dec',
     title: 'Registration',
-    note: 'Opens in December. Exact dates will be announced here.',
+    note: 'Closes 31 December 2026, or earlier if all places are filled.',
   },
   {
-    when: 'Late Dec – early Jan',
-    title: 'Round 1',
-    note: 'Evaluated in the first week of January.',
+    when: '18 Jan',
+    title: 'Round 1 · Ideation',
+    note: 'Presentation due 18 January. Online presentations on 19–20 January.',
   },
   {
-    when: 'January',
-    title: 'Round 2',
-    note: 'Document submission, due 28 January.',
+    when: '7 Feb',
+    title: 'Round 2 · Engineering design',
+    note: 'Design document due 7 February. Evaluated 8–10 February.',
   },
   {
-    when: 'February',
-    title: 'Round 3A',
-    note: 'SLAM. A feedback round: no team is eliminated.',
+    when: '1 Mar',
+    title: 'Round 3A · SLAM',
+    note: 'Optional feedback round, not eliminating. Feedback on the same day.',
   },
   {
-    when: 'Late Feb – mid-Mar',
-    title: 'Round 3B',
-    note: 'Perception and the full task, due 14 March.',
+    when: '17 Mar',
+    title: 'Round 3B · Full task',
+    note: 'Perception and the full task. Submission due 17 March.',
   },
   {
-    when: 'Mid-March',
-    title: 'Phase 1 results',
-    note: 'Announced after Round 3B evaluation.',
+    when: '18–19 Mar',
+    title: 'Viva and results',
+    note: 'Live online viva, then Phase 1 results are announced.',
   },
 ];
 
-const COMING_SOON = [
-  { title: 'Knowledge sessions', note: 'ROS 2, SLAM and perception, alongside the rounds.' }
+const PRIZES = [
+  {
+    title: 'Cash prizes',
+    note: 'Amounts will be announced after registration closes, once the number of teams is final.',
+  },
+  { title: 'Trophies and merchandise', note: 'For the top teams of Phase 1.' },
+  {
+    title: 'Certificates',
+    note: 'Every team that presents in Round 1 receives a participation certificate.',
+  },
 ];
 
 const FAQS = [
   {
     q: 'Who is eligible to participate in BuildOff 2026?',
-    a: 'BuildOff 2026 is open to all currently enrolled IIT Delhi students across UG, PG, and PhD programmes. Each team must have between 3 and 5 members.',
+    a: 'Full-time students of any recognised college, university or institute in India, from any year, programme or department. Final-semester students are eligible. Each team has 3 to 5 members, and all members must be enrolled at the same institution.',
+  },
+  {
+    q: 'Do we need to come to IIT Delhi?',
+    a: 'No. All Phase 1 rounds, including the Round 1 presentations and the Round 3B viva, and all tutorial sessions are held online.',
   },
   {
     q: 'What is the registration fee and how do we pay?',
-    a: 'The registration fee is ₹1,000 per team. Submit your team details on the registration page first — payment instructions and confirmation steps will be shared directly with the team captain.',
+    a: 'The fee is ₹1,000 per team for IIT Delhi teams and ₹2,500 per team for teams from other institutions. It is non-refundable. Register your team on this website first. After we verify your registration, the Team Leader will receive a confirmation email with the payment details.',
+  },
+  {
+    q: 'When does registration close?',
+    a: 'On 31 December 2026. Places are limited and given on a first-come, first-served basis, so registration may close earlier if all places are filled.',
+  },
+  {
+    q: 'Can we change our team after registering?',
+    a: 'No. Team composition is fixed at registration: members cannot be added, removed or replaced, and the Team Leader and registered email cannot be changed. A student can be on only one team. If a student is registered in more than one team, all the teams involved are disqualified.',
   },
   {
     q: 'Do we need our own robot hardware to take part?',
-    a: 'No. Phase 1 (December 2026 – March 2027) runs completely in simulation, so a laptop is all your team needs to get started. Details for the planned Phase 2 hardware stage will be announced with the Phase 1 results.',
+    a: 'No. Phase 1 (January – March 2027) runs entirely in simulation, so a laptop is all your team needs. The top teams from Phase 1 qualify for a hardware stage, details of which will be announced after Round 3B.',
   },
   {
-    q: 'We are new to ROS 2 or SLAM — can we still participate?',
-    a: 'Yes. Knowledge sessions covering ROS 2, SLAM, and perception will run alongside the rounds.',
+    q: 'We are new to ROS 2 or SLAM. Can we still participate?',
+    a: 'Yes. Optional online tutorial sessions run during the competition: Session 1 (Introduction to BuildOff 2026) on 4 January, then Session 2 (ROS 2, AMR and SLAM) and Session 3 (Perception and Vision) on dates to be announced. Slides from each session are shared with all teams. Teams may use ROS 2 Humble, Jazzy or Lyrical with the recommended Gazebo version.',
   },
   {
-    q: 'Are manual controls or off-board processing allowed during the run?',
-    a: 'No. The robot must operate fully autonomously with no human at the controls — navigation, object classification, path planning, and manipulation must all run onboard without tethers.',
+    q: 'Can we use AI tools and open-source packages?',
+    a: 'Yes. Open-source libraries and packages must be credited in your submissions. Every team must understand its own code and design, and may be asked to explain any part of it during the presentation or the viva.',
   },
   {
-    q: 'Where can we find exact round deadlines, deliverables, and scoring criteria?',
-    a: 'All round deliverables, arena specifications, and scoring rules are detailed in the BuildOff 2026 Rulebook available for download above. Any schedule updates will be posted in the Announcements sidebar.',
+    q: 'Is manual control allowed during an evaluation run?',
+    a: 'No. The robot must operate fully autonomously. No manual control or teleoperation is permitted during an evaluation run.',
+  },
+  {
+    q: 'Where can we find the deliverables and scoring criteria for each round?',
+    a: 'They are set out in the BuildOff 2026 Rulebook in the Rulebook section above. Updates are posted in Announcements on this page and emailed to Team Leaders.',
   },
 ];
 
 export default async function BuildoffPage() {
   const announcements = await getAnnouncementsByType('buildoff');
-  const isRulebookLive = await fetch(RULEBOOK_URL, {
-    method: 'HEAD',
-    next: { revalidate: 60 },
-  })
-    .then((res) => res.ok)
-    .catch(() => false);
+  const isRulebookLive = SUPABASE_URL
+    ? await fetch(RULEBOOK_URL, {
+        method: 'HEAD',
+        next: { revalidate: 60 },
+      })
+        .then((res) => res.ok)
+        .catch(() => false)
+    : false;
 
   return (
     <div className="bg-gray-50 pb-20">
       <ScrollToTop />
-      <div className="border-t-2 border-b border-[#E4DFD2] border-[#FFC433] bg-amber-50 px-4 py-2.5 text-center text-xs text-[#23232A] sm:text-sm">
-        <span className="font-bold text-[#001A23]">Registrations are open now</span>
-        <span className="mx-2 text-[#E4DFD2]">|</span>
-        <span className="text-gray-600">Teams of 3–5 IIT Delhi students</span>
-        <Link
-          href="/events/buildoff/register"
-          className="ml-3 inline-block font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
-        >
-          Register now →
-        </Link>
+      <div className="border-t-2 border-b border-[#FFC433] border-b-[#E4DFD2] bg-amber-50 px-4 py-2.5 text-center text-xs text-[#23232A] sm:text-sm">
+        {BUILDOFF_REGISTRATION_OPEN ? (
+          <>
+            <span className="font-bold text-[#001A23]">
+              Registrations are open until {BUILDOFF_REGISTRATION_DEADLINE}
+            </span>
+            <Link
+              href="/events/buildoff/register"
+              className="ml-3 inline-block font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
+            >
+              Register now →
+            </Link>
+          </>
+        ) : (
+          <span className="font-bold text-[#001A23]">Registrations are now closed</span>
+        )}
       </div>
       {/* 1. HERO */}
       <section className="relative w-full overflow-hidden border-b border-[#E4DFD2] bg-[#FAF7EF]">
@@ -206,21 +239,30 @@ export default async function BuildoffPage() {
               Autonomy for a better tomorrow
             </p>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-gray-600 sm:text-base">
-              Form a team, build an autonomous robot and prove it in simulation, and deploy it in
-              real world. This year&apos;s challenge: a robot that keeps public spaces clean by
-              finding and collecting litter on its own.
+              Form a team, design an autonomous robot and prove it in simulation. This year&apos;s
+              challenge: a robot that keeps public spaces clean by finding and collecting litter on
+              its own.
             </p>
             <p className="mt-6 text-sm font-semibold text-[#23232A]">
-              Phase 1 · December 2026 – March 2027
+              Phase 1 · January – March 2027 · Fully online
+            </p>
+            <p className="mt-1 text-sm text-gray-600">
+              Open to teams of 3–5 students from any college in India.
             </p>
 
             <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:inline-grid sm:w-auto sm:grid-cols-2">
-              <Link
-                href="/events/buildoff/register"
-                className="bg-[#23232A] px-6 py-3 text-center text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-black"
-              >
-                Register your team <span className="text-[#FFC433]">→</span>
-              </Link>
+              {BUILDOFF_REGISTRATION_OPEN ? (
+                <Link
+                  href="/events/buildoff/register"
+                  className="bg-[#23232A] px-6 py-3 text-center text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-black"
+                >
+                  Register your team <span className="text-[#FFC433]">→</span>
+                </Link>
+              ) : (
+                <span className="cursor-not-allowed bg-[#23232A]/45 px-6 py-3 text-center text-sm font-semibold whitespace-nowrap text-white">
+                  Registrations closed
+                </span>
+              )}
               <a
                 href="#arena"
                 className="bg-[#23232A] px-6 py-3 text-center text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-black"
@@ -263,8 +305,8 @@ export default async function BuildoffPage() {
               a bin, with no one at the controls.
             </p>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-gray-600 sm:text-base">
-              You don&apos;t need any hardware to take part. Phase 1 runs entirely in simulation, so
-              a laptop is all you need to get started.
+              You don&apos;t need any hardware to take part. Phase 1 runs entirely in simulation and
+              entirely online, so a laptop is all you need, wherever your college is.
             </p>
 
             <div className="mt-8 grid gap-5 sm:grid-cols-2">
@@ -282,11 +324,11 @@ export default async function BuildoffPage() {
                     <p className="text-xs font-semibold tracking-[0.15em] text-amber-700 uppercase">
                       Phase 1 · Simulation
                     </p>
-                    <span className="text-xs font-semibold text-gray-400">Dec – Mar</span>
+                    <span className="text-xs font-semibold text-gray-400">Jan – Mar</span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                    Every team builds and tests its robot in simulation, across four rounds. Phase 1
-                    has its own results.
+                    Every team designs its robot and tests it in simulation, across four online
+                    rounds. Phase 1 has its own winner.
                   </p>
                 </div>
               </div>
@@ -310,7 +352,8 @@ export default async function BuildoffPage() {
                     </span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-gray-500">
-                    A hardware phase is planned to follow. Details will be announced after Phase 1.
+                    The top teams from Phase 1 qualify for a hardware stage. Details will be
+                    announced after Round 3B.
                   </p>
                 </div>
               </div>
@@ -516,6 +559,9 @@ export default async function BuildoffPage() {
       <section id="arena" className="mx-auto max-w-[75rem] scroll-mt-20 px-5 py-16">
         <SectionHeading eyebrow="The Mission" title="Challenge and Arena" />
         <BuildoffArenaAnimation />
+        <p className="mt-4 text-center text-xs text-gray-500 sm:text-sm">
+          This is a small representation of the task. The actual task may differ.
+        </p>
       </section>
 
       {/* 3. TIMELINE */}
@@ -527,7 +573,7 @@ export default async function BuildoffPage() {
             <p className="text-xs font-semibold tracking-[0.15em] text-amber-700 uppercase">
               Phase 1 · Simulation
             </p>
-            <p className="text-xs font-semibold text-gray-400">December 2026 – March 2027</p>
+            <p className="text-xs font-semibold text-gray-400">January – March 2027 · Online</p>
           </div>
 
           <ol className="mt-6 grid gap-6 border-l-2 border-[#FFC433] pl-6 lg:grid-cols-6 lg:gap-4 lg:border-t-2 lg:border-l-0 lg:pt-6 lg:pl-0">
@@ -542,8 +588,10 @@ export default async function BuildoffPage() {
           </ol>
 
           <p className="mt-8 border-t border-gray-100 pt-5 text-sm text-gray-500">
-            Knowledge sessions on ROS 2, SLAM and perception run alongside the rounds. Exact dates,
-            deliverables and evaluation criteria for every round{' '}
+            Optional online tutorial sessions run alongside the rounds: Session 1 (Introduction to
+            BuildOff 2026) on 4 January, then Session 2 (ROS 2, AMR and SLAM) and Session 3
+            (Perception and Vision), with dates to be announced. Deliverables and scoring criteria
+            for every round{' '}
             {isRulebookLive ? (
               <>
                 are set out in the{' '}
@@ -570,13 +618,29 @@ export default async function BuildoffPage() {
               Phase 2 · Hardware
             </p>
             <p className="mt-1 text-sm text-gray-500">
-              Planned to follow Phase 1. Details will be announced with the Phase 1 results.
+              For the top teams from Phase 1. Details will be announced after Round 3B.
             </p>
           </div>
           <span className="bg-gray-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-gray-500 uppercase">
             To be Announced
           </span>
         </div>
+      </section>
+
+      {/* 3B. PRIZES */}
+      <section id="prizes" className="mx-auto max-w-[75rem] px-5 py-16">
+        <SectionHeading title="Prizes and Recognition" />
+        <ul className="grid gap-5 sm:grid-cols-3">
+          {PRIZES.map((item) => (
+            <li
+              key={item.title}
+              className="border-t-2 border-[#FFC433] bg-white p-6 shadow-sm ring-1 ring-gray-100"
+            >
+              <p className="font-serif text-lg font-bold text-[#001A23]">{item.title}</p>
+              <p className="mt-2 text-sm leading-relaxed text-gray-600">{item.note}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* <section id="sponsorship" className="mx-auto max-w-[75rem] px-5 py-12">
@@ -666,12 +730,14 @@ export default async function BuildoffPage() {
                   Rulebook coming soon
                 </button>
               )}
-              <Link
-                href="/events/buildoff/register"
-                className="min-w-[115px] border border-[#23232A]/25 bg-white/60 px-6 py-3 text-center text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
-              >
-                Register
-              </Link>
+              {BUILDOFF_REGISTRATION_OPEN && (
+                <Link
+                  href="/events/buildoff/register"
+                  className="min-w-[115px] border border-[#23232A]/25 bg-white/60 px-6 py-3 text-center text-sm font-semibold text-[#23232A] transition-colors hover:border-amber-500 hover:text-amber-700"
+                >
+                  Register
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -696,8 +762,8 @@ export default async function BuildoffPage() {
                 Partner with BuildOff 2026
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
-                Support the next generation of roboticists at IIT Delhi. Our brochure covers
-                partnership options and what partners get.
+                Support the next generation of student roboticists competing at BuildOff 2026. Our
+                brochure covers partnership options and what partners get.
               </p>
             </div>
 
@@ -719,25 +785,6 @@ export default async function BuildoffPage() {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* 5. COMING SOON */}
-      <section className="mx-auto max-w-[75rem] px-5 py-16">
-        <SectionHeading eyebrow="Coming soon" title="More details on the way" />
-        <ul className="mx-auto max-w-[250px] text-center">
-          {COMING_SOON.map((item) => (
-            <li
-              key={item.title}
-              className="border border-dashed border-gray-300 bg-white/60 px-4 py-4"
-            >
-              <p className="font-serif font-bold text-[#001A23]">{item.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-gray-500">{item.note}</p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-6 text-center text-sm text-gray-500">
-          We'll post in Announcements as soon as it's out.
-        </p>
       </section>
 
       {/* 6. SOCIAL MEDIA UPDATES & EVENT GALLERY */}
@@ -927,6 +974,17 @@ export default async function BuildoffPage() {
             </ul>
           </Card>
         </div>
+
+        <p className="mx-auto mt-6 max-w-3xl text-center text-sm text-gray-500">
+          For disputes about a round&apos;s results, email{' '}
+          <a
+            href="mailto:robotics@iitd.ac.in"
+            className="font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
+          >
+            robotics@iitd.ac.in
+          </a>{' '}
+          from your team&apos;s registered email address within 24 hours of the results.
+        </p>
       </section>
     </div>
   );
