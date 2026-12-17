@@ -1,11 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  deleteBuildoffTeam,
-  getBuildoffIdCardUrl,
-  getBuildoffTeams,
-} from '@/lib/supabase/queries';
+import { deleteBuildoffTeam, getBuildoffIdCardUrl, getBuildoffTeams } from '@/lib/supabase/queries';
 import type { BuildoffTeam } from '@/types/buildoff';
 
 type InstitutionFilter = 'all' | 'iitd' | 'external';
@@ -58,8 +54,7 @@ export default function BuildoffTeamsTable() {
         (team.captain_mobile ?? '').includes(q);
 
       const matchesMember = team.buildoff_team_members.some(
-        (m) =>
-          m.member_name.toLowerCase().includes(q) || m.entry_number.toLowerCase().includes(q)
+        (m) => m.member_name.toLowerCase().includes(q) || m.entry_number.toLowerCase().includes(q)
       );
 
       return matchesTeam || matchesMember;
@@ -189,8 +184,8 @@ export default function BuildoffTeamsTable() {
           <p className="text-xs text-gray-500">
             <span className="font-semibold text-gray-700">{counts.total}</span>{' '}
             {counts.total === 1 ? 'team' : 'teams'} ({counts.iitd} IITD · {counts.external}{' '}
-            external) ·{' '}
-            <span className="font-semibold text-gray-700">{counts.participants}</span> students
+            external) · <span className="font-semibold text-gray-700">{counts.participants}</span>{' '}
+            students
           </p>
 
           <div className="inline-flex rounded border border-gray-200 bg-white p-0.5 text-xs">
@@ -250,99 +245,95 @@ export default function BuildoffTeamsTable() {
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200 bg-white text-sm">
           <thead className="bg-gray-50">
-          <tr>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Team
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              College
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Captain
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Contact
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Members
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Registered
-            </th>
-            <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
-          </tr>
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Team
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                College
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Captain
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Contact
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Members
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Registered
+              </th>
+              <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
+            </tr>
           </thead>
 
           <tbody className="divide-y divide-gray-100">
-          {filteredTeams.length === 0 && (
-            <tr>
-              <td colSpan={7} className="py-16 text-center text-gray-400">
-                {search || institutionFilter !== 'all'
-                  ? 'No teams match your filter.'
-                  : 'No teams registered yet.'}
-              </td>
-            </tr>
-          )}
+            {filteredTeams.length === 0 && (
+              <tr>
+                <td colSpan={7} className="py-16 text-center text-gray-400">
+                  {search || institutionFilter !== 'all'
+                    ? 'No teams match your filter.'
+                    : 'No teams registered yet.'}
+                </td>
+              </tr>
+            )}
 
-          {filteredTeams.map((team) => (
-            <tr key={team.id} className="hover:bg-gray-50">
-              <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
-                {team.team_name}
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-700">{team.college_name}</div>
-                <span
-                  className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                    team.is_iitd
-                      ? 'bg-teal-50 text-teal-700'
-                      : 'bg-amber-50 text-amber-800'
-                  }`}
-                >
+            {filteredTeams.map((team) => (
+              <tr key={team.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
+                  {team.team_name}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-700">{team.college_name}</div>
+                  <span
+                    className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      team.is_iitd ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
                     {team.is_iitd ? 'IITD' : 'External'}
                   </span>
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-700">{team.captain_name}</div>
-                <div className="font-mono text-xs text-gray-400">
-                  {team.captain_entry_number}
-                </div>
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-600">{team.captain_email}</div>
-                <div className="text-xs text-gray-400">
-                  {team.captain_mobile || '—'}
-                  {team.captain_alt_mobile ? ` / ${team.captain_alt_mobile}` : ''}
-                </div>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTeam(team)}
-                  className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
-                >
-                  {team.buildoff_team_members.length} members
-                  {!team.is_iitd ? ' · IDs' : ''}
-                </button>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap text-gray-500">
-                {new Date(team.created_at).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => deleteTeam(team)}
-                  disabled={deletingId === team.id}
-                  className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                >
-                  {deletingId === team.id ? 'Deleting…' : 'Delete'}
-                </button>
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-700">{team.captain_name}</div>
+                  <div className="font-mono text-xs text-gray-400">{team.captain_entry_number}</div>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-600">{team.captain_email}</div>
+                  <div className="text-xs text-gray-400">
+                    {team.captain_mobile || '—'}
+                    {team.captain_alt_mobile ? ` / ${team.captain_alt_mobile}` : ''}
+                  </div>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTeam(team)}
+                    className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                  >
+                    {team.buildoff_team_members.length} members
+                    {!team.is_iitd ? ' · IDs' : ''}
+                  </button>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-gray-500">
+                  {new Date(team.created_at).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => deleteTeam(team)}
+                    disabled={deletingId === team.id}
+                    className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    {deletingId === team.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
