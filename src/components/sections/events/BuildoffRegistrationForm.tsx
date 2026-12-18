@@ -21,7 +21,7 @@ type MemberInput = {
 
 function validateIdCardFile(file: File | null, label: string): string | null {
   if (!file) {
-    return `${label} college ID card is required.`;
+    return `${label} student ID card is required.`;
   }
   if (!ALLOWED_ID_MIME_TYPES.has(file.type)) {
     return 'Only JPG, PNG, or PDF files are accepted.';
@@ -50,14 +50,14 @@ function mapSubmissionError(
 
   if (raw.includes('MISSING_ID_CARD')) {
     return {
-      banner: 'College ID card uploads are required for all team members.',
+      banner: 'Student ID card uploads are required for every team member.',
       fieldErrors: {},
     };
   }
 
   if (raw.includes('DUPLICATE_CAPTAIN_EMAIL')) {
     return {
-      banner: 'This captain email is already registered with another team.',
+      banner: 'This Team Leader email is already registered with another team.',
       fieldErrors: {
         captainEmail: isIitd
           ? 'This IIT Delhi email is already registered with another team.'
@@ -69,7 +69,7 @@ function mapSubmissionError(
   if (raw.includes('DUPLICATE_CAPTAIN_ENTRY:')) {
     const entry = raw.split('DUPLICATE_CAPTAIN_ENTRY:')[1]?.trim();
     return {
-      banner: `Captain ${idLabel} ${entry} is already registered with another team from this college.`,
+      banner: `Team Leader ${idLabel} ${entry} is already registered with another team from this college.`,
       fieldErrors: {
         captainEntryNumber: `This ${idLabel} is already part of another registered team.`,
       },
@@ -92,7 +92,7 @@ function mapSubmissionError(
 
   if (raw.includes('INVALID_TEAM_SIZE') || raw.includes('INVALID_MEMBERS')) {
     return {
-      banner: 'A team must have between 3 and 5 members (including the captain).',
+      banner: 'A team must have between 3 and 5 members (including the Team Leader).',
       fieldErrors: {},
     };
   }
@@ -108,7 +108,7 @@ function mapSubmissionError(
   if (code === '23505' || raw.toLowerCase().includes('duplicate key')) {
     if (raw.includes('captain_email')) {
       return {
-        banner: 'This captain email is already registered with another team.',
+        banner: 'This Team Leader email is already registered with another team.',
         fieldErrors: { captainEmail: 'This email is already registered.' },
       };
     }
@@ -248,7 +248,7 @@ export default function BuildoffRegistrationForm() {
 
     const trimmedCaptainName = captainName.trim();
     if (!trimmedCaptainName) {
-      errors.captainName = "Captain's name is required.";
+      errors.captainName = "Team Leader's name is required.";
     }
 
     const trimmedEmail = captainEmail.trim();
@@ -288,7 +288,7 @@ export default function BuildoffRegistrationForm() {
     }
 
     if (!isIitd) {
-      const capFileError = validateIdCardFile(captainIdFile, "Captain's");
+      const capFileError = validateIdCardFile(captainIdFile, "Team Leader's");
       if (capFileError) {
         errors.captainIdFile = capFileError;
       }
@@ -368,7 +368,7 @@ export default function BuildoffRegistrationForm() {
         const failedUpload = uploadResults.find((res) => res.error || !res.path);
         if (failedUpload) {
           setErrorMessage(
-            'Could not upload one or more College ID files. Please check your file format (JPG, PNG, or PDF under 3 MB) and try again.'
+            'Could not upload one or more ID card files. Please check your file format (JPG, PNG, or PDF under 3 MB) and try again.'
           );
           return;
         }
@@ -479,7 +479,7 @@ export default function BuildoffRegistrationForm() {
                 value: false,
                 title: 'Other College / University',
                 fee: '₹2,500 per team',
-                details: 'Requires college ID cards for all members',
+                details: 'Requires student ID cards for all members',
               },
             ].map((opt) => {
               const active = isIitd === opt.value;
@@ -556,18 +556,18 @@ export default function BuildoffRegistrationForm() {
           </div>
         </div>
 
-        {/* 2. CAPTAIN DETAILS */}
+        {/* 2. TEAM LEADER DETAILS */}
         <div className="space-y-5">
           <div className="border-b border-[#E4DFD2] pb-3">
             <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">
-              02 · Team Captain
+              02 · Team Leader
             </p>
             <h2 className="mt-1 font-serif text-xl font-bold text-[#001A23]">Primary contact</h2>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className={labelClass}>Captain's Name</label>
+              <label className={labelClass}>Team Leader&apos;s Name</label>
               <input
                 type="text"
                 required
@@ -667,7 +667,7 @@ export default function BuildoffRegistrationForm() {
             {!isIitd && (
               <div className="sm:col-span-2">
                 <label className={labelClass}>
-                  Captain's College ID Card{' '}
+                  Team Leader&apos;s Student ID Card{' '}
                   <span className="font-normal text-gray-400 normal-case">
                     (JPG, PNG, or PDF · max 3 MB)
                   </span>
@@ -775,7 +775,7 @@ export default function BuildoffRegistrationForm() {
                 {!isIitd && (
                   <div className="sm:col-span-2">
                     <label className={labelClass}>
-                      Member {index + 2} College ID Card{' '}
+                      Member {index + 2} Student ID Card{' '}
                       <span className="font-normal text-gray-400 normal-case">
                         (JPG, PNG, or PDF · max 3 MB)
                       </span>
@@ -811,11 +811,19 @@ export default function BuildoffRegistrationForm() {
 
         {/* SUBMIT BAR */}
         <div className="flex flex-col gap-4 border-t border-[#E4DFD2] pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-gray-600">
-            Registration fee:{' '}
-            <strong className="text-[#001A23]">{isIitd ? '₹1,000' : '₹2,500'} per team</strong>{' '}
-            (Payment details will be shared after registration).
-          </p>
+          <div className="space-y-1.5 text-xs text-gray-600">
+            <p>
+              Registration fee:{' '}
+              <strong className="text-[#001A23]">{isIitd ? '₹1,000' : '₹2,500'} per team</strong>,
+              non-refundable. Payment details are emailed to the Team Leader after verification.
+            </p>
+            <p>
+              Please check every detail before submitting. Team members, the Team Leader and the
+              registered email cannot be changed after registration.
+              {!isIitd && ' ID cards are used only to verify eligibility.'} By registering, all
+              members agree to the BuildOff 2026 rulebook.
+            </p>
+          </div>
           <button
             type="submit"
             disabled={isLoading}
@@ -873,11 +881,11 @@ export default function BuildoffRegistrationForm() {
                 {submittedTeamName ? (
                   <>
                     Team <strong className="text-[#001A23]">{submittedTeamName}</strong> has been
-                    registered. We will contact your team captain soon with next steps and payment
-                    details for the registration fee.
+                    registered. Once we verify your details, your Team Leader will receive a
+                    confirmation email with the payment details for the registration fee.
                   </>
                 ) : (
-                  'Your team has been registered. We will contact you soon with next steps and payment details.'
+                  'Your team has been registered. Once we verify your details, your Team Leader will receive a confirmation email with the payment details.'
                 )}
               </p>
             </div>

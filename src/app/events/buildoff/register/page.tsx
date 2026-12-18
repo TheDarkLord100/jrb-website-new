@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import BuildoffRegistrationForm from '@/components/sections/events/BuildoffRegistrationForm';
 import { buildMetadata } from '@/lib/metadata';
+import { BUILDOFF_REGISTRATION_DEADLINE, BUILDOFF_REGISTRATION_OPEN } from '@/lib/buildoffConfig';
 
 export const metadata = buildMetadata({
   title: 'Register — BuildOff 2026',
@@ -36,8 +37,9 @@ export default function BuildoffRegisterPage() {
                 Team Registration
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
-                Register your team for Phase 1 of BuildOff 2026. Open to currently enrolled students
-                across IIT Delhi and other colleges (UG, PG, and PhD programmes).
+                Register your team for Phase 1 of BuildOff 2026. Open to full-time students of any
+                recognised college, university or institute in India. Registration closes on{' '}
+                {BUILDOFF_REGISTRATION_DEADLINE}, or earlier if all places are filled.
               </p>
             </div>
 
@@ -54,7 +56,26 @@ export default function BuildoffRegisterPage() {
       <section className="mx-auto max-w-[75rem] px-5 pt-12">
         <div className="grid gap-10 lg:grid-cols-[1fr_340px]">
           <div className="border-t-2 border-[#FFC433] bg-white p-6 shadow-sm ring-1 ring-[#E4DFD2] sm:p-10">
-            <BuildoffRegistrationForm />
+            {BUILDOFF_REGISTRATION_OPEN ? (
+              <BuildoffRegistrationForm />
+            ) : (
+              <div className="py-6 text-center">
+                <h2 className="font-serif text-2xl font-bold text-[#001A23]">
+                  Registrations are closed
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-gray-600">
+                  Thank you for your interest in BuildOff 2026. Registered teams will receive
+                  updates by email and on the{' '}
+                  <Link
+                    href="/events/buildoff"
+                    className="font-semibold text-amber-700 underline underline-offset-4 hover:text-[#23232A]"
+                  >
+                    event page
+                  </Link>
+                  .
+                </p>
+              </div>
+            )}
           </div>
 
           <aside className="flex flex-col gap-6">
@@ -64,26 +85,32 @@ export default function BuildoffRegisterPage() {
               </p>
               <ul className="mt-4 space-y-3 text-sm leading-relaxed text-gray-600">
                 <li className="border-l-2 border-[#FFC433] pl-3">
-                  <strong className="text-[#001A23]">Team size:</strong> 3 to 5 currently enrolled
-                  students from the same college or university.
+                  <strong className="text-[#001A23]">Team size:</strong> 3 to 5 full-time students,
+                  all from the same institution. Each student can be on only one team.
+                </li>
+                <li className="border-l-2 border-[#FFC433] pl-3">
+                  <strong className="text-[#001A23]">Team is final:</strong> Members, the Team
+                  Leader and the registered email cannot be changed after registration.
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
                   <strong className="text-[#001A23]">Registration fee:</strong> ₹1,000 per team for
-                  IIT Delhi students and ₹2,500 per team for external colleges (payment details will
-                  be shared with the captain after registration).
+                  IIT Delhi teams and ₹2,500 per team for other institutions, non-refundable. After
+                  we verify your registration, the Team Leader receives a confirmation email with
+                  the payment details.
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
-                  <strong className="text-[#001A23]">IIT Delhi teams:</strong> Captain must use a
-                  valid <span className="font-mono text-xs text-[#23232A]">@iitd.ac.in</span>{' '}
-                  address for all round communications.
+                  <strong className="text-[#001A23]">IIT Delhi teams:</strong> The Team Leader must
+                  use a valid <span className="font-mono text-xs text-[#23232A]">@iitd.ac.in</span>{' '}
+                  address.
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
-                  <strong className="text-[#001A23]">External college teams:</strong> Keep valid
-                  college ID cards (JPG, PNG, or PDF · max 3 MB each) ready for every team member.
+                  <strong className="text-[#001A23]">Other institutions:</strong> Keep a valid
+                  student ID card (JPG, PNG or PDF, max 3 MB) ready for every team member. ID cards
+                  are used only to verify eligibility.
                 </li>
                 <li className="border-l-2 border-[#FFC433] pl-3">
-                  <strong className="text-[#001A23]">No hardware needed yet:</strong> Phase 1
-                  (Dec–Mar) runs completely in simulation.
+                  <strong className="text-[#001A23]">Fully online:</strong> Phase 1 (January – March
+                  2027) runs in simulation, and all rounds and tutorial sessions are online.
                 </li>
               </ul>
             </div>
