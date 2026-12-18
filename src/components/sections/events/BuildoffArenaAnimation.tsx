@@ -488,9 +488,7 @@ export default function BuildoffArenaAnimation() {
   const wheelRotDeg = odomDist * 2.6;
 
   // Global planned path updates dynamically once the robot detects the obstacle and reroutes
-  const leg2Path = hasReplanned
-    ? 'L 236 128 C 355 135, 375 225, 326 295'
-    : 'L 326 295';
+  const leg2Path = hasReplanned ? 'L 236 128 C 355 135, 375 225, 326 295' : 'L 326 295';
   const globalPlannedPath = `M 128 335 C 88 175, 120 72, 206 72 ${leg2Path} C 510 300, 548 225, 598 98 C 545 245, 370 335, 122 335 C 340 320, 470 235, 631 275`;
   const detourRevealProgress = smoothstep(REPLAN_TIME, REPLAN_TIME + 0.45, time);
 

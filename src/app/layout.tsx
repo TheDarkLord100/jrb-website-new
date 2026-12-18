@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import '@/app/globals.css';
+import { GoogleAnalytics } from '@next/third-parties/google';
 
 const inter = { variable: '' };
 const libreBaskerville = { variable: '' };
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="pt-16">{children}</main>
         <Footer />
       </body>
+      <GoogleAnalytics gaId="G-0VB192PMSQ" />
     </html>
   );
 }
