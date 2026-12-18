@@ -5,6 +5,7 @@ import {
   deleteBuildoffTeam,
   getBuildoffIdCardUrl,
   getBuildoffTeams,
+  updateBuildoffTeamAdminFields,
 } from '@/lib/supabase/queries';
 import type { BuildoffTeam } from '@/types/buildoff';
 
@@ -20,6 +21,11 @@ export default function BuildoffTeamsTable() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openingIdPath, setOpeningIdPath] = useState<string | null>(null);
 
+  // Local draft values for inline Team ID inputs keyed by team UUID
+  const [teamIdDrafts, setTeamIdDrafts] = useState<Record<string, string>>({});
+  const [savingTeamIdFor, setSavingTeamIdFor] = useState<string | null>(null);
+  const [savingPaymentFor, setSavingPaymentFor] = useState<string | null>(null);
+
   const fetchTeams = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     setError(null);
@@ -30,6 +36,11 @@ export default function BuildoffTeamsTable() {
       setError(fetchError);
     } else {
       setTeams(data);
+      const drafts: Record<string, string> = {};
+      data.forEach((t) => {
+        drafts[t.id] = t.team_id ?? '';
+      });
+      setTeamIdDrafts(drafts);
     }
 
     setRefreshing(false);
@@ -50,6 +61,7 @@ export default function BuildoffTeamsTable() {
       if (!q) return true;
 
       const matchesTeam =
+        (team.team_id ?? '').toLowerCase().includes(q) ||
         team.team_name.toLowerCase().includes(q) ||
         team.college_name.toLowerCase().includes(q) ||
         team.captain_name.toLowerCase().includes(q) ||
@@ -58,8 +70,7 @@ export default function BuildoffTeamsTable() {
         (team.captain_mobile ?? '').includes(q);
 
       const matchesMember = team.buildoff_team_members.some(
-        (m) =>
-          m.member_name.toLowerCase().includes(q) || m.entry_number.toLowerCase().includes(q)
+        (m) => m.member_name.toLowerCase().includes(q) || m.entry_number.toLowerCase().includes(q)
       );
 
       return matchesTeam || matchesMember;
@@ -70,8 +81,9 @@ export default function BuildoffTeamsTable() {
     const list = teams ?? [];
     const iitd = list.filter((t) => t.is_iitd).length;
     const external = list.length - iitd;
+    const paid = list.filter((t) => t.payment_received).length;
     const participants = list.reduce((sum, t) => sum + t.buildoff_team_members.length, 0);
-    return { total: list.length, iitd, external, participants };
+    return { total: list.length, iitd, external, paid, participants };
   }, [teams]);
 
   if (error) {
@@ -91,6 +103,49 @@ export default function BuildoffTeamsTable() {
       </div>
     );
   }
+
+  const handleSaveTeamId = async (team: BuildoffTeam) => {
+    const nextValue = (teamIdDrafts[team.id] ?? '').trim();
+    const currentValue = (team.team_id ?? '').trim();
+
+    if (nextValue === currentValue) return;
+
+    setSavingTeamIdFor(team.id);
+    const { error: updateError } = await updateBuildoffTeamAdminFields(team.id, {
+      team_id: nextValue || null,
+    });
+    setSavingTeamIdFor(null);
+
+    if (updateError) {
+      alert(updateError);
+      setTeamIdDrafts((prev) => ({ ...prev, [team.id]: team.team_id ?? '' }));
+      return;
+    }
+
+    const savedVal = nextValue || null;
+    setTeams((prev) => prev!.map((t) => (t.id === team.id ? { ...t, team_id: savedVal } : t)));
+    setSelectedTeam((prev) => (prev?.id === team.id ? { ...prev, team_id: savedVal } : prev));
+  };
+
+  const handleTogglePayment = async (team: BuildoffTeam, checked: boolean) => {
+    setSavingPaymentFor(team.id);
+    const { error: updateError } = await updateBuildoffTeamAdminFields(team.id, {
+      payment_received: checked,
+    });
+    setSavingPaymentFor(null);
+
+    if (updateError) {
+      alert(`Failed to update payment status: ${updateError}`);
+      return;
+    }
+
+    setTeams((prev) =>
+      prev!.map((t) => (t.id === team.id ? { ...t, payment_received: checked } : t))
+    );
+    setSelectedTeam((prev) =>
+      prev?.id === team.id ? { ...prev, payment_received: checked } : prev
+    );
+  };
 
   const deleteTeam = async (team: BuildoffTeam) => {
     if (
@@ -135,9 +190,12 @@ export default function BuildoffTeamsTable() {
     const escapeCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
 
     const headers = [
+      'Team ID',
       'Team Name',
       'Institution',
       'College Name',
+      'Fee (INR)',
+      'Payment Received',
       'Captain Name',
       'Captain Email',
       'Captain Roll / Entry No',
@@ -157,9 +215,12 @@ export default function BuildoffTeamsTable() {
         .join('; ');
 
       return [
+        team.team_id ?? '',
         team.team_name,
         team.is_iitd ? 'IIT Delhi' : 'External',
         team.college_name,
+        team.is_iitd ? '1000' : '2500',
+        team.payment_received ? 'Yes' : 'No',
         team.captain_name,
         team.captain_email,
         team.captain_entry_number,
@@ -183,13 +244,13 @@ export default function BuildoffTeamsTable() {
 
   return (
     <div>
-      {/* Top toolbar — matches EventsTable controls */}
+      {/* Top toolbar */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-xs text-gray-500">
             <span className="font-semibold text-gray-700">{counts.total}</span>{' '}
             {counts.total === 1 ? 'team' : 'teams'} ({counts.iitd} IITD · {counts.external}{' '}
-            external) ·{' '}
+            external) · <span className="font-semibold text-teal-700">{counts.paid}</span> paid ·{' '}
             <span className="font-semibold text-gray-700">{counts.participants}</span> students
           </p>
 
@@ -222,7 +283,7 @@ export default function BuildoffTeamsTable() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search team, college, captain, ID..."
+            placeholder="Search ID, team, college, captain..."
             className="w-64 rounded border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 placeholder-gray-400 outline-none focus:border-teal-700"
           />
 
@@ -246,103 +307,134 @@ export default function BuildoffTeamsTable() {
         </div>
       </div>
 
-      {/* Table — matches EventsTable styling */}
+      {/* Table */}
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200 bg-white text-sm">
           <thead className="bg-gray-50">
-          <tr>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Team
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              College
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Captain
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Contact
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Members
-            </th>
-            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-              Registered
-            </th>
-            <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
-          </tr>
+            <tr>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Team ID
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Team
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                College
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Captain
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Contact
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Members
+              </th>
+              <th className="px-4 py-3 text-center font-semibold whitespace-nowrap text-gray-600">
+                Payment Received
+              </th>
+              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+                Registered
+              </th>
+              <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
+            </tr>
           </thead>
 
           <tbody className="divide-y divide-gray-100">
-          {filteredTeams.length === 0 && (
-            <tr>
-              <td colSpan={7} className="py-16 text-center text-gray-400">
-                {search || institutionFilter !== 'all'
-                  ? 'No teams match your filter.'
-                  : 'No teams registered yet.'}
-              </td>
-            </tr>
-          )}
+            {filteredTeams.length === 0 && (
+              <tr>
+                <td colSpan={9} className="py-16 text-center text-gray-400">
+                  {search || institutionFilter !== 'all'
+                    ? 'No teams match your filter.'
+                    : 'No teams registered yet.'}
+                </td>
+              </tr>
+            )}
 
-          {filteredTeams.map((team) => (
-            <tr key={team.id} className="hover:bg-gray-50">
-              <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
-                {team.team_name}
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-700">{team.college_name}</div>
-                <span
-                  className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                    team.is_iitd
-                      ? 'bg-teal-50 text-teal-700'
-                      : 'bg-amber-50 text-amber-800'
-                  }`}
-                >
-                    {team.is_iitd ? 'IITD' : 'External'}
+            {filteredTeams.map((team) => (
+              <tr key={team.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <input
+                    type="text"
+                    value={teamIdDrafts[team.id] ?? ''}
+                    onChange={(e) =>
+                      setTeamIdDrafts((prev) => ({ ...prev, [team.id]: e.target.value }))
+                    }
+                    onBlur={() => handleSaveTeamId(team)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    disabled={savingTeamIdFor === team.id}
+                    placeholder="e.g. T-01"
+                    aria-label={`Team ID for ${team.team_name}`}
+                    className="w-24 rounded border border-gray-200 bg-white px-2 py-1 font-mono text-xs text-gray-800 placeholder-gray-300 outline-none focus:border-teal-700 disabled:opacity-50"
+                  />
+                </td>
+                <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
+                  {team.team_name}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-700">{team.college_name}</div>
+                  <span
+                    className={`mt-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      team.is_iitd ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {team.is_iitd ? 'IITD · ₹1,000' : 'External · ₹2,500'}
                   </span>
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-700">{team.captain_name}</div>
-                <div className="font-mono text-xs text-gray-400">
-                  {team.captain_entry_number}
-                </div>
-              </td>
-              <td className="px-4 py-3">
-                <div className="text-gray-600">{team.captain_email}</div>
-                <div className="text-xs text-gray-400">
-                  {team.captain_mobile || '—'}
-                  {team.captain_alt_mobile ? ` / ${team.captain_alt_mobile}` : ''}
-                </div>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTeam(team)}
-                  className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
-                >
-                  {team.buildoff_team_members.length} members
-                  {!team.is_iitd ? ' · IDs' : ''}
-                </button>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap text-gray-500">
-                {new Date(team.created_at).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => deleteTeam(team)}
-                  disabled={deletingId === team.id}
-                  className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                >
-                  {deletingId === team.id ? 'Deleting…' : 'Delete'}
-                </button>
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-700">{team.captain_name}</div>
+                  <div className="font-mono text-xs text-gray-400">{team.captain_entry_number}</div>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="text-gray-600">{team.captain_email}</div>
+                  <div className="text-xs text-gray-400">
+                    {team.captain_mobile || '—'}
+                    {team.captain_alt_mobile ? ` / ${team.captain_alt_mobile}` : ''}
+                  </div>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTeam(team)}
+                    className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                  >
+                    {team.buildoff_team_members.length} members
+                    {!team.is_iitd ? ' · IDs' : ''}
+                  </button>
+                </td>
+                <td className="px-4 py-3 text-center whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={team.payment_received}
+                    disabled={savingPaymentFor === team.id}
+                    onChange={(e) => handleTogglePayment(team, e.target.checked)}
+                    aria-label={`Payment received for ${team.team_name}`}
+                    className="h-4 w-4 cursor-pointer accent-teal-700 disabled:cursor-wait disabled:opacity-50"
+                  />
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap text-gray-500">
+                  {new Date(team.created_at).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => deleteTeam(team)}
+                    disabled={deletingId === team.id}
+                    className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    {deletingId === team.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -361,10 +453,15 @@ export default function BuildoffTeamsTable() {
           >
             <div className="flex items-start justify-between border-b border-gray-100 pb-3">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-serif text-lg font-semibold text-[#001A23]">
                     {selectedTeam.team_name}
                   </h3>
+                  {selectedTeam.team_id && (
+                    <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-gray-700">
+                      {selectedTeam.team_id}
+                    </span>
+                  )}
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                       selectedTeam.is_iitd
@@ -373,6 +470,15 @@ export default function BuildoffTeamsTable() {
                     }`}
                   >
                     {selectedTeam.is_iitd ? 'IITD' : 'External'}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      selectedTeam.payment_received
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-gray-100 text-gray-500'
+                    }`}
+                  >
+                    {selectedTeam.payment_received ? 'Paid' : 'Unpaid'}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs font-medium text-gray-600">

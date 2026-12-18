@@ -82,6 +82,34 @@ export async function getBuildoffIdCardUrl(path: string): Promise<string | null>
   return data.signedUrl;
 }
 
+export async function updateBuildoffTeamAdminFields(
+  id: string,
+  updates: { team_id?: string | null; payment_received?: boolean }
+): Promise<{ error: string | null }> {
+  const payload: { team_id?: string | null; payment_received?: boolean } = {};
+
+  if ('team_id' in updates) {
+    const trimmed = updates.team_id?.trim() ?? '';
+    payload.team_id = trimmed === '' ? null : trimmed;
+  }
+
+  if ('payment_received' in updates) {
+    payload.payment_received = updates.payment_received;
+  }
+
+  const { error } = await supabase!.from('buildoff_teams').update(payload).eq('id', id);
+
+  if (error) {
+    console.error('Error updating BuildOff team admin fields:', error);
+    if (error.code === '23505') {
+      return { error: 'This Team ID is already assigned to another team.' };
+    }
+    return { error: error.message };
+  }
+
+  return { error: null };
+}
+
 export async function registerBuildoffTeam(input: RegisterBuildoffTeamInput) {
   const { error } = await supabase!.rpc('register_buildoff_team', {
     p_team_name: input.teamName,

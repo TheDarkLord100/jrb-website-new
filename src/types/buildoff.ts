@@ -10,6 +10,7 @@ export interface BuildoffMember {
 
 export interface BuildoffTeam {
   id: string;
+  team_id: string | null;
   team_name: string;
   is_iitd: boolean;
   college_name: string;
@@ -18,6 +19,7 @@ export interface BuildoffTeam {
   captain_entry_number: string;
   captain_mobile: string | null;
   captain_alt_mobile: string | null;
+  payment_received: boolean;
   created_at: string;
   buildoff_team_members: BuildoffMember[];
 }
