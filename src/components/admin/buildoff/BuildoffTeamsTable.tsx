@@ -11,6 +11,21 @@ import type { BuildoffTeam } from '@/types/buildoff';
 
 type InstitutionFilter = 'all' | 'iitd' | 'external';
 
+function formatTeamDetailsForCopy(team: BuildoffTeam): string {
+  const sortedMembers = [...team.buildoff_team_members].sort(
+    (a, b) => Number(b.is_captain) - Number(a.is_captain)
+  );
+  const memberNames = sortedMembers.map((m) => m.member_name.trim()).join(', ');
+
+  return [
+    'Your registration details:',
+    `- Team name: ${team.team_name}`,
+    `- Team ID: ${team.team_id?.trim() || 'Not assigned'}`,
+    `- College: ${team.college_name}`,
+    `- Team members: ${memberNames}`,
+  ].join('\n');
+}
+
 export default function BuildoffTeamsTable() {
   const [teams, setTeams] = useState<BuildoffTeam[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -21,10 +36,15 @@ export default function BuildoffTeamsTable() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openingIdPath, setOpeningIdPath] = useState<string | null>(null);
 
-  // Local draft values for inline Team ID inputs keyed by team UUID
-  const [teamIdDrafts, setTeamIdDrafts] = useState<Record<string, string>>({});
-  const [savingTeamIdFor, setSavingTeamIdFor] = useState<string | null>(null);
-  const [savingPaymentFor, setSavingPaymentFor] = useState<string | null>(null);
+  // Explicit row edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTeamId, setEditTeamId] = useState('');
+  const [editPaymentReceived, setEditPaymentReceived] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  // Copy button feedback
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fetchTeams = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -36,11 +56,6 @@ export default function BuildoffTeamsTable() {
       setError(fetchError);
     } else {
       setTeams(data);
-      const drafts: Record<string, string> = {};
-      data.forEach((t) => {
-        drafts[t.id] = t.team_id ?? '';
-      });
-      setTeamIdDrafts(drafts);
     }
 
     setRefreshing(false);
@@ -104,47 +119,67 @@ export default function BuildoffTeamsTable() {
     );
   }
 
-  const handleSaveTeamId = async (team: BuildoffTeam) => {
-    const nextValue = (teamIdDrafts[team.id] ?? '').trim();
-    const currentValue = (team.team_id ?? '').trim();
+  const startEditing = (team: BuildoffTeam) => {
+    setEditingId(team.id);
+    setEditTeamId(team.team_id ?? '');
+    setEditPaymentReceived(team.payment_received);
+    setSavedId(null);
+  };
 
-    if (nextValue === currentValue) return;
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditTeamId('');
+    setEditPaymentReceived(false);
+  };
 
-    setSavingTeamIdFor(team.id);
+  const handleSaveRow = async (team: BuildoffTeam) => {
+    const trimmedTeamId = editTeamId.trim();
+    const nextTeamId = trimmedTeamId === '' ? null : trimmedTeamId;
+
+    setSavingId(team.id);
     const { error: updateError } = await updateBuildoffTeamAdminFields(team.id, {
-      team_id: nextValue || null,
+      team_id: nextTeamId,
+      payment_received: editPaymentReceived,
     });
-    setSavingTeamIdFor(null);
+    setSavingId(null);
 
     if (updateError) {
       alert(updateError);
-      setTeamIdDrafts((prev) => ({ ...prev, [team.id]: team.team_id ?? '' }));
-      return;
-    }
-
-    const savedVal = nextValue || null;
-    setTeams((prev) => prev!.map((t) => (t.id === team.id ? { ...t, team_id: savedVal } : t)));
-    setSelectedTeam((prev) => (prev?.id === team.id ? { ...prev, team_id: savedVal } : prev));
-  };
-
-  const handleTogglePayment = async (team: BuildoffTeam, checked: boolean) => {
-    setSavingPaymentFor(team.id);
-    const { error: updateError } = await updateBuildoffTeamAdminFields(team.id, {
-      payment_received: checked,
-    });
-    setSavingPaymentFor(null);
-
-    if (updateError) {
-      alert(`Failed to update payment status: ${updateError}`);
       return;
     }
 
     setTeams((prev) =>
-      prev!.map((t) => (t.id === team.id ? { ...t, payment_received: checked } : t))
+      prev!.map((t) =>
+        t.id === team.id
+          ? { ...t, team_id: nextTeamId, payment_received: editPaymentReceived }
+          : t
+      )
     );
     setSelectedTeam((prev) =>
-      prev?.id === team.id ? { ...prev, payment_received: checked } : prev
+      prev?.id === team.id
+        ? { ...prev, team_id: nextTeamId, payment_received: editPaymentReceived }
+        : prev
     );
+
+    setEditingId(null);
+    setSavedId(team.id);
+    setTimeout(() => {
+      setSavedId((curr) => (curr === team.id ? null : curr));
+    }, 2000);
+  };
+
+  const handleCopyDetails = async (team: BuildoffTeam) => {
+    const text = formatTeamDetailsForCopy(team);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(team.id);
+      setTimeout(() => {
+        setCopiedId((curr) => (curr === team.id ? null : curr));
+      }, 2000);
+    } catch (err) {
+      console.error('Failed to copy team details:', err);
+      alert('Could not copy to clipboard. Please copy manually.');
+    }
   };
 
   const deleteTeam = async (team: BuildoffTeam) => {
@@ -169,6 +204,7 @@ export default function BuildoffTeamsTable() {
     } else {
       setTeams((prev) => prev!.filter((t) => t.id !== team.id));
       if (selectedTeam?.id === team.id) setSelectedTeam(null);
+      if (editingId === team.id) cancelEditing();
     }
     setDeletingId(null);
   };
@@ -311,66 +347,78 @@ export default function BuildoffTeamsTable() {
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200 bg-white text-sm">
           <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                Team ID
-              </th>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                Team
-              </th>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                College
-              </th>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                Captain
-              </th>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                Contact
-              </th>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                Members
-              </th>
-              <th className="px-4 py-3 text-center font-semibold whitespace-nowrap text-gray-600">
-                Payment Received
-              </th>
-              <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
-                Registered
-              </th>
-              <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
-            </tr>
+          <tr>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              Team ID
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              Team
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              College
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              Captain
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              Contact
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              Members
+            </th>
+            <th className="px-4 py-3 text-center font-semibold whitespace-nowrap text-gray-600">
+              Payment Received
+            </th>
+            <th className="px-4 py-3 text-left font-semibold whitespace-nowrap text-gray-600">
+              Registered
+            </th>
+            <th className="px-4 py-3 text-left font-semibold text-gray-600">Actions</th>
+          </tr>
           </thead>
 
           <tbody className="divide-y divide-gray-100">
-            {filteredTeams.length === 0 && (
-              <tr>
-                <td colSpan={9} className="py-16 text-center text-gray-400">
-                  {search || institutionFilter !== 'all'
-                    ? 'No teams match your filter.'
-                    : 'No teams registered yet.'}
-                </td>
-              </tr>
-            )}
+          {filteredTeams.length === 0 && (
+            <tr>
+              <td colSpan={9} className="py-16 text-center text-gray-400">
+                {search || institutionFilter !== 'all'
+                  ? 'No teams match your filter.'
+                  : 'No teams registered yet.'}
+              </td>
+            </tr>
+          )}
 
-            {filteredTeams.map((team) => (
-              <tr key={team.id} className="hover:bg-gray-50">
+          {filteredTeams.map((team) => {
+            const isEditing = editingId === team.id;
+            const isSaving = savingId === team.id;
+
+            return (
+              <tr
+                key={team.id}
+                className={isEditing ? 'bg-teal-50/30' : 'hover:bg-gray-50'}
+              >
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <input
-                    type="text"
-                    value={teamIdDrafts[team.id] ?? ''}
-                    onChange={(e) =>
-                      setTeamIdDrafts((prev) => ({ ...prev, [team.id]: e.target.value }))
-                    }
-                    onBlur={() => handleSaveTeamId(team)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    disabled={savingTeamIdFor === team.id}
-                    placeholder="e.g. T-01"
-                    aria-label={`Team ID for ${team.team_name}`}
-                    className="w-24 rounded border border-gray-200 bg-white px-2 py-1 font-mono text-xs text-gray-800 placeholder-gray-300 outline-none focus:border-teal-700 disabled:opacity-50"
-                  />
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={editTeamId}
+                      onChange={(e) => setEditTeamId(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveRow(team);
+                        if (e.key === 'Escape') cancelEditing();
+                      }}
+                      disabled={isSaving}
+                      placeholder="e.g. BO26-EXT-071"
+                      autoFocus
+                      aria-label={`Team ID for ${team.team_name}`}
+                      className="w-36 rounded border border-teal-700 bg-white px-2 py-1 font-mono text-xs text-gray-800 placeholder-gray-300 outline-none disabled:opacity-50"
+                    />
+                  ) : team.team_id ? (
+                    <span className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs font-semibold text-gray-800">
+                        {team.team_id}
+                      </span>
+                  ) : (
+                    <span className="text-xs text-gray-300">—</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 font-serif font-semibold text-[#001A23]">
                   {team.team_name}
@@ -382,12 +430,14 @@ export default function BuildoffTeamsTable() {
                       team.is_iitd ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-800'
                     }`}
                   >
-                    {team.is_iitd ? 'IITD · ₹1,000' : 'External · ₹2,500'}
-                  </span>
+                      {team.is_iitd ? 'IITD · ₹1,000' : 'External · ₹2,500'}
+                    </span>
                 </td>
                 <td className="px-4 py-3">
                   <div className="text-gray-700">{team.captain_name}</div>
-                  <div className="font-mono text-xs text-gray-400">{team.captain_entry_number}</div>
+                  <div className="font-mono text-xs text-gray-400">
+                    {team.captain_entry_number}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="text-gray-600">{team.captain_email}</div>
@@ -407,14 +457,29 @@ export default function BuildoffTeamsTable() {
                   </button>
                 </td>
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  <input
-                    type="checkbox"
-                    checked={team.payment_received}
-                    disabled={savingPaymentFor === team.id}
-                    onChange={(e) => handleTogglePayment(team, e.target.checked)}
-                    aria-label={`Payment received for ${team.team_name}`}
-                    className="h-4 w-4 cursor-pointer accent-teal-700 disabled:cursor-wait disabled:opacity-50"
-                  />
+                  {isEditing ? (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={editPaymentReceived}
+                        disabled={isSaving}
+                        onChange={(e) => setEditPaymentReceived(e.target.checked)}
+                        aria-label={`Payment received for ${team.team_name}`}
+                        className="h-4 w-4 cursor-pointer accent-teal-700 disabled:cursor-wait disabled:opacity-50"
+                      />
+                      <span>{editPaymentReceived ? 'Paid' : 'Unpaid'}</span>
+                    </label>
+                  ) : (
+                    <span
+                      className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ${
+                        team.payment_received
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-gray-100 text-gray-500'
+                      }`}
+                    >
+                        {team.payment_received ? 'Paid' : 'Unpaid'}
+                      </span>
+                  )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-gray-500">
                   {new Date(team.created_at).toLocaleDateString('en-IN', {
@@ -424,17 +489,57 @@ export default function BuildoffTeamsTable() {
                   })}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => deleteTeam(team)}
-                    disabled={deletingId === team.id}
-                    className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                  >
-                    {deletingId === team.id ? 'Deleting…' : 'Delete'}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {isEditing ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveRow(team)}
+                          disabled={isSaving}
+                          className="rounded bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                        >
+                          {isSaving ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cancelEditing}
+                          disabled={isSaving}
+                          className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => startEditing(team)}
+                          className="rounded bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                        >
+                          {savedId === team.id ? 'Saved ✓' : 'Edit'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyDetails(team)}
+                          className="rounded bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                        >
+                          {copiedId === team.id ? 'Copied!' : 'Copy'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteTeam(team)}
+                          disabled={deletingId === team.id}
+                          className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                        >
+                          {deletingId === team.id ? 'Deleting…' : 'Delete'}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </td>
               </tr>
-            ))}
+            );
+          })}
           </tbody>
         </table>
       </div>
@@ -584,7 +689,14 @@ export default function BuildoffTeamsTable() {
               </ul>
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => handleCopyDetails(selectedTeam)}
+                className="rounded bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                {copiedId === selectedTeam.id ? 'Copied!' : 'Copy Registration Details'}
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedTeam(null)}
