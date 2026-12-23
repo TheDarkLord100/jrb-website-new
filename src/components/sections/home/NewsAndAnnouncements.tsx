@@ -56,9 +56,65 @@ export default function NewsAndAnnouncements({
       <div className="mx-auto max-w-[75rem] px-5">
         <SectionHeading eyebrow="News" title="News & Events" />
 
+        {/* Featured Event: BuildOff 2026 */}
+        <div className="mb-8">
+          <p className="mb-2.5 text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">
+            Featured Event
+          </p>
+          <Link
+            href="/events/buildoff"
+            className="group relative block overflow-hidden border-t-4 border-[#FFC433] bg-[#FAF7EF] shadow-sm ring-1 ring-[#E4DFD2] transition-shadow hover:shadow-md"
+          >
+            <img
+              src="/Assets/buildoff/buildoff-circuit-pattern.svg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 -right-12 hidden w-[420px] md:block"
+            />
+
+            <div className="relative grid items-center gap-6 p-6 sm:p-8 lg:grid-cols-[1.35fr_0.65fr] lg:p-10">
+              <div>
+                <img
+                  src="/Assets/buildoff/buildoff-logo.svg"
+                  alt="BuildOff 2026"
+                  className="h-10 w-auto sm:h-12"
+                />
+
+                <h3 className="mt-3 font-serif text-xl font-bold text-[#001A23] sm:text-2xl">
+                  The Autonomous Garbage-Collecting Robot Challenge
+                </h3>
+
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-600">
+                  Design and prove an autonomous mobile manipulator in simulation, then take it to
+                  the real world. Open to teams of 3–5 students across all Indian
+                  colleges/universities.
+                </p>
+
+                <div className="mt-5 flex flex-col items-start gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-4">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 bg-[#23232A] px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white transition-colors group-hover:bg-black sm:px-6">
+                    View details <span className="text-[#FFC433]">→</span>
+                  </span>
+                  <span className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase sm:text-xs">
+                    Registrations open until 31 December 2026
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex justify-center lg:justify-end">
+                <img
+                  src="/Assets/buildoff/buildoff-robot.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-auto w-[150px] transition-transform duration-300 group-hover:scale-[1.03] sm:w-[200px] lg:w-[230px]"
+                />
+              </div>
+            </div>
+          </Link>
+        </div>
+
         {error && (
           <p className="text-center text-gray-500">
-            Couldn&apos;t load news &amp; events right now. Please try again shortly.
+            Couldn't load news & events right now. Please try again shortly.
           </p>
         )}
 

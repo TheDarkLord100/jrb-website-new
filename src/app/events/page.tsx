@@ -50,7 +50,7 @@ export default async function EventsPage() {
                     className="h-10 w-auto self-start sm:h-14"
                   />
                   <div className="mt-5 flex flex-col items-start gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-4">
-                    <span className="inline-block bg-[#23232A] px-5 py-2.5 text-sm font-semibold text-white transition-colors group-hover:bg-black sm:px-6">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 bg-[#23232A] px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white transition-colors group-hover:bg-black sm:px-6">
                       View details <span className="text-[#FFC433]">→</span>
                     </span>
                     <span className="text-[11px] font-semibold tracking-wide text-gray-500 uppercase sm:text-xs">

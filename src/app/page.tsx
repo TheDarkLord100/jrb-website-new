@@ -1,3 +1,4 @@
+import BuildoffTopBanner from '@/components/sections/home/BuildoffTopBanner';
 import Hero from '@/components/sections/home/Hero';
 import ResearchDomains from '@/components/sections/research/ResearchDomains';
 import NewsAndAnnouncements from '@/components/sections/home/NewsAndAnnouncements';
@@ -9,6 +10,7 @@ export default async function Home() {
 
   return (
     <>
+      <BuildoffTopBanner />
       <Hero />
       <ResearchDomains />
       <NewsAndAnnouncements initialItems={initialAnnouncements} />
