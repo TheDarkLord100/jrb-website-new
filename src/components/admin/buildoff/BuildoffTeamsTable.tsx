@@ -11,6 +11,9 @@ import type { BuildoffTeam } from '@/types/buildoff';
 
 type InstitutionFilter = 'all' | 'iitd' | 'external';
 
+const FEE_IITD = 1000;
+const FEE_EXTERNAL = 2500;
+
 function formatTeamDetailsForCopy(team: BuildoffTeam): string {
   const sortedMembers = [...team.buildoff_team_members].sort(
     (a, b) => Number(b.is_captain) - Number(a.is_captain)
@@ -97,9 +100,21 @@ export default function BuildoffTeamsTable() {
     const iitd = list.filter((t) => t.is_iitd).length;
     const external = list.length - iitd;
     const paid = list.filter((t) => t.payment_received).length;
+    const paidIitd = list.filter((t) => t.payment_received && t.is_iitd).length;
+    const paidExternal = paid - paidIitd;
     const participants = list.reduce((sum, t) => sum + t.buildoff_team_members.length, 0);
-    return { total: list.length, iitd, external, paid, participants };
+    return { total: list.length, iitd, external, paid, paidIitd, paidExternal, participants };
   }, [teams]);
+
+  const collected = useMemo(() => {
+    const iitdAmount = counts.paidIitd * FEE_IITD;
+    const externalAmount = counts.paidExternal * FEE_EXTERNAL;
+
+    if (institutionFilter === 'iitd') return { label: 'IITD collected', amount: iitdAmount };
+    if (institutionFilter === 'external')
+      return { label: 'External collected', amount: externalAmount };
+    return { label: 'Total collected', amount: iitdAmount + externalAmount };
+  }, [counts, institutionFilter]);
 
   if (error) {
     return (
@@ -255,7 +270,7 @@ export default function BuildoffTeamsTable() {
         team.team_name,
         team.is_iitd ? 'IIT Delhi' : 'External',
         team.college_name,
-        team.is_iitd ? '1000' : '2500',
+        String(team.is_iitd ? FEE_IITD : FEE_EXTERNAL),
         team.payment_received ? 'Yes' : 'No',
         team.captain_name,
         team.captain_email,
@@ -289,6 +304,11 @@ export default function BuildoffTeamsTable() {
             external) · <span className="font-semibold text-teal-700">{counts.paid}</span> paid ·{' '}
             <span className="font-semibold text-gray-700">{counts.participants}</span> students
           </p>
+
+          <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">
+            {collected.label}:{' '}
+            <span className="font-semibold">₹{collected.amount.toLocaleString('en-IN')}</span>
+          </span>
 
           <div className="inline-flex rounded border border-gray-200 bg-white p-0.5 text-xs">
             {(
@@ -430,7 +450,9 @@ export default function BuildoffTeamsTable() {
                       team.is_iitd ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-800'
                     }`}
                   >
-                      {team.is_iitd ? 'IITD · ₹1,000' : 'External · ₹2,500'}
+                      {team.is_iitd
+                        ? `IITD · ₹${FEE_IITD.toLocaleString('en-IN')}`
+                        : `External · ₹${FEE_EXTERNAL.toLocaleString('en-IN')}`}
                     </span>
                 </td>
                 <td className="px-4 py-3">
