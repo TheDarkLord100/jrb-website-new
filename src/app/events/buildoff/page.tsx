@@ -7,6 +7,7 @@ import { getAnnouncementsByType } from '@/lib/supabase/queries';
 import { ChevronDown, Mail, Phone } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import ScrollToTop from '@/components/ui/ScrollToTop';
+import BuildoffCountdown from '@/components/ui/BuildoffCountdown';
 import { BUILDOFF_REGISTRATION_DEADLINE, BUILDOFF_REGISTRATION_OPEN } from '@/lib/buildoffConfig';
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
@@ -196,17 +197,16 @@ export default async function BuildoffPage() {
       <ScrollToTop />
       <div className="border-t-2 border-b border-[#FFC433] border-b-[#E4DFD2] bg-amber-50 px-4 py-2.5 text-center text-xs text-[#23232A] sm:text-sm">
         {BUILDOFF_REGISTRATION_OPEN ? (
-          <>
-            <span className="font-bold text-[#001A23]">
-              Registrations are open until {BUILDOFF_REGISTRATION_DEADLINE}
-            </span>
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+            <span className="font-bold text-[#001A23]">Registrations close in</span>
+            <BuildoffCountdown />
             <Link
               href="/events/buildoff/register"
-              className="ml-3 inline-block font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
+              className="font-semibold text-amber-700 underline underline-offset-4 hover:text-[#001A23]"
             >
               Register now →
             </Link>
-          </>
+          </div>
         ) : (
           <span className="font-bold text-[#001A23]">Registrations are now closed</span>
         )}

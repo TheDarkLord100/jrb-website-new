@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import BuildoffRegistrationForm from '@/components/sections/events/BuildoffRegistrationForm';
+import BuildoffRegistrationGate from '@/components/sections/events/BuildoffRegistrationGate';
+import BuildoffCountdown from '@/components/ui/BuildoffCountdown';
 import { buildMetadata } from '@/lib/metadata';
 import { BUILDOFF_REGISTRATION_DEADLINE, BUILDOFF_REGISTRATION_OPEN } from '@/lib/buildoffConfig';
 
@@ -41,6 +42,13 @@ export default function BuildoffRegisterPage() {
                 recognised college, university or institute in India. Registration closes on{' '}
                 {BUILDOFF_REGISTRATION_DEADLINE}, or earlier if all places are filled.
               </p>
+
+              {BUILDOFF_REGISTRATION_OPEN && (
+                <div className="mt-4 inline-flex items-center gap-2.5 text-xs font-semibold tracking-wide text-amber-700 uppercase">
+                  <span>Registrations close in</span>
+                  <BuildoffCountdown />
+                </div>
+              )}
             </div>
 
             <img
@@ -56,26 +64,7 @@ export default function BuildoffRegisterPage() {
       <section className="mx-auto max-w-[75rem] px-5 pt-12">
         <div className="grid gap-10 lg:grid-cols-[1fr_340px]">
           <div className="border-t-2 border-[#FFC433] bg-white p-6 shadow-sm ring-1 ring-[#E4DFD2] sm:p-10">
-            {BUILDOFF_REGISTRATION_OPEN ? (
-              <BuildoffRegistrationForm />
-            ) : (
-              <div className="py-6 text-center">
-                <h2 className="font-serif text-2xl font-bold text-[#001A23]">
-                  Registrations are closed
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-gray-600">
-                  Thank you for your interest in BuildOff 2026. Registered teams will receive
-                  updates by email and on the{' '}
-                  <Link
-                    href="/events/buildoff"
-                    className="font-semibold text-amber-700 underline underline-offset-4 hover:text-[#23232A]"
-                  >
-                    event page
-                  </Link>
-                  .
-                </p>
-              </div>
-            )}
+            <BuildoffRegistrationGate initialOpen={BUILDOFF_REGISTRATION_OPEN} />
           </div>
 
           <aside className="flex flex-col gap-6">
